@@ -1,8 +1,9 @@
-<!-- src/views/HomeErpView.vue -->
+<!-- src/modules/views/HomeErpView.vue -->
 <template>
   <NavbarErp />
 
-  <RelatorioClientes v-if="isRelatorioClientesRoute" />
+  <AgenteIaView v-if="isAgenteIaRoute" />
+  <RelatorioClientes v-else-if="isRelatorioClientesRoute" />
   <CadastroFuncionario v-else-if="isFuncionarioRoute" />
   <CadastroUsuario v-else-if="isUsuarioRoute" />
   <CadastroDepartamento v-else-if="isDepartamentoRoute" />
@@ -14,6 +15,8 @@
   <CadastroTipoPagamento v-else-if="isTipoPagamentoRoute" />
   <CadastroClientes v-else-if="isCustomerRoute" />
   <HomeErpPanel v-else />
+
+  <AgenteIaWidget />
 </template>
 
 <script setup>
@@ -21,6 +24,8 @@ import { computed } from "vue";
 import { useRoute } from "vue-router";
 import NavbarErp from "@/shared/components/NavbarErp.vue";
 import HomeErpPanel from "../components/HomeErpPanel.vue";
+import AgenteIaView from "@/shared/AgentedeIAIcon/components/AgenteIaView.vue";
+import AgenteIaWidget from "@/shared/AgentedeIAIcon/components/AgenteIaWidget.vue";
 
 import StateRegistrationPanel from "@/shared/components/ControlesPessoas/StateRegistrationPanel.vue";
 import CityRegistrationPanel from "@/shared/components/ControlesPessoas/CityRegistration.vue";
@@ -33,6 +38,7 @@ import RelatorioClientes from "@/modules/cadastros-gerais/pessoas/relatorios-ger
 import CadastroDepartamento from "@/shared/components/ControlesPessoas/CadastroDepartamento.vue";
 import CadastroFuncionario from "@/modules/cadastros-gerais/cadastro-funcionarios/components/CadastroFuncionarios.vue";
 import CadastroUsuario from "@/modules/cadastros-gerais/cadastro-usuarios/components/CadastroUsuario.vue";
+
 const route = useRoute();
 
 const isNeighborhoodRoute = computed(
@@ -82,6 +88,7 @@ const isDepartamentoRoute = computed(
     route.name === "departamentos" ||
     route.path === "/cadastros/departamentos"
 );
+
 const isFuncionarioRoute = computed(
   () =>
     route.name === "funcionarios" ||
@@ -90,5 +97,9 @@ const isFuncionarioRoute = computed(
 
 const isUsuarioRoute = computed(
   () => route.name === "usuarios" || route.path === "/cadastros/usuarios"
+);
+
+const isAgenteIaRoute = computed(
+  () => route.name === "agente-ia" || route.path === "/agente-ia"
 );
 </script>
