@@ -1,7 +1,10 @@
 // src/router/index.js
 import { createRouter, createWebHistory } from "vue-router";
+import { useGlobalPreloader } from "@/shared/GlobalPreloader/composables/useGlobalPreloader.js";
+
 import LoginView from "../login/views/LoginView.vue";
 import HomeErpView from "../modules/views/HomeErpView.vue";
+
 
 function hasValidSessionToken() {
   if (typeof window === "undefined") return false;
@@ -104,6 +107,10 @@ const router = createRouter({
     },
   ],
 });
+
+
+
+const { mostrarPreloader, esconderPreloader } = useGlobalPreloader();
 
 router.beforeEach((to) => {
   const isLoggedIn = hasValidSessionToken();

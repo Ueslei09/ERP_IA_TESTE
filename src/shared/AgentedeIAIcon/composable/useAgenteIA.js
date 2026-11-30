@@ -7,47 +7,168 @@ import {
   enviarMensagemAgenteIa,
 } from "../services/agenteIaService.js";
 
-export function useAgenteIa() {
+const STORAGE_CHAT_KEY = "agente_ia_mensagens_v1";
+const LEGACY_STORAGE_CHAT_KEY = "erp_agente_ia_mensagens_v1";
+const STORE_GLOBAL_KEY = "__AGENTE_IA_STORE_V1__";
+const EVENTO_MSG_KEY = "agente-ia-mensagens-sync";
+const EVENTO_SESSAO_KEY = "agente-ia-session-updated";
+const EVENTO_SESSAO_LEGADO_KEY = "erp-session-updated";
+
+const MENSAGEM_INICIAL = [
+  {
+    id: "boas-vindas",
+    autor: "agente",
+    texto: "Olá! Sou o Assistente de IA. Como posso ajudar?",
+  },
+];
+
+function carregarMensagensSalvas() {
+  if (typeof window === "undefined") return [...MENSAGEM_INICIAL];
+  try {
+    const bruto =
+      sessionStorage.getItem(STORAGE_CHAT_KEY) ||
+      sessionStorage.getItem(LEGACY_STORAGE_CHAT_KEY);
+    if (!bruto) return [...MENSAGEM_INICIAL];
+    const parsed = JSON.parse(bruto);
+    return Array.isArray(parsed) && parsed.length > 0
+      ? parsed
+      : [...MENSAGEM_INICIAL];
+  } catch {
+    return [...MENSAGEM_INICIAL];
+  }
+}
+
+function salvarMensagens(lista) {
+  if (typeof window === "undefined") return;
+  try {
+    const serializado = JSON.stringify(lista);
+    sessionStorage.setItem(STORAGE_CHAT_KEY, serializado);
+    sessionStorage.setItem(LEGACY_STORAGE_CHAT_KEY, serializado);
+    window.dispatchEvent(new CustomEvent(EVENTO_MSG_KEY));
+  } catch {
+    // ignora erro de quota
+  }
+}
+
+function obterHostGlobal() {
+  if (typeof window !== "undefined") return window;
+  return globalThis;
+}
+
+function obterStoreCompartilhado() {
+  const host = obterHostGlobal();
+  if (!host[STORE_GLOBAL_KEY]) {
+    const mensagens = ref(carregarMensagensSalvas());
+
+    watch(
+      mensagens,
+      (lista) => {
+        salvarMensagens(lista);
+      },
+      { deep: true }
+    );
+
+    host[STORE_GLOBAL_KEY] = {
+      mensagens,
+      painelAberto: ref(false),
+      enviando: ref(false),
+      erro: ref(""),
+    };
+  }
+  return host[STORE_GLOBAL_KEY];
+}
+
+export function useAgenteIa(opcoes = {}) {
   const route = useRoute();
   const router = useRouter();
+  const configCliente = opcoes.config || {};
+  const mostrarPreloaderFn =
+    typeof opcoes.mostrarPreloader === "function"
+      ? opcoes.mostrarPreloader
+      : null;
+  const esconderPreloaderFn =
+    typeof opcoes.esconderPreloader === "function"
+      ? opcoes.esconderPreloader
+      : null;
 
-  const configMidia = ref(obterConfigMidiaAgenteIa());
-  const departamentoAutorizado = ref(obterPermissaoLocalIa());
-  const painelAberto = ref(false);
-  const enviando = ref(false);
+  const store = obterStoreCompartilhado();
+  const mensagens = store.mensagens;
+  const painelAberto = store.painelAberto;
+  const enviando = store.enviando;
+  const erro = store.erro;
+
+  const configMidia = ref(obterConfigMidiaAgenteIa(configCliente));
+  const departamentoAutorizado = ref(obterPermissaoLocalIa(configCliente));
   const entrada = ref("");
-  const erro = ref("");
+  const videoLiberado = ref(false);
 
   let sincronizandoPromise = null;
+  let timerVideo = null;
 
-  const mensagens = ref([
-    {
-      id: "boas-vindas",
-      autor: "agente",
-      texto: "Olá! Sou o Agente de IA do ERP. Como posso ajudar?",
-    },
-  ]);
-
-  // Exibe fora do /login para validar o ícone na tela.
-  // Quando quiser bloquear apenas para departamentos autorizados, descomente a linha abaixo:
-  const podeExibirIcone = computed(() => {
-    if (!departamentoAutorizado.value) return false;
-    return route.name !== "login" && route.path !== "/login";
+  const rotaAgenteNormalizada = computed(() => {
+    const bruta = String(configMidia.value?.rotaAgente || "/agente-ia").trim();
+    if (!bruta) return "/agente-ia";
+    return bruta.startsWith("/") ? bruta : `/${bruta}`;
   });
 
-  async function sincronizarPermissao() {
+  const podeExibirIcone = computed(() => {
+    if (!departamentoAutorizado.value) return false;
+    const rotaAtual = route.path || "";
+    if (
+      route.name === "login" ||
+      rotaAtual.startsWith("/login") ||
+      rotaAtual.startsWith(rotaAgenteNormalizada.value)
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  function limparTimerVideo() {
+    if (timerVideo) {
+      clearTimeout(timerVideo);
+      timerVideo = null;
+    }
+  }
+
+  function limparConversa() {
+    mensagens.value = [...MENSAGEM_INICIAL];
+    erro.value = "";
+    salvarMensagens(mensagens.value);
+  }
+
+  async function sincronizarPermissao({ exibirPreloaderNaAtivacao = true } = {}) {
     if (sincronizandoPromise) {
       return sincronizandoPromise;
     }
 
     sincronizandoPromise = (async () => {
       try {
-        const local = obterPermissaoLocalIa();
+        const estadoAnterior = Boolean(departamentoAutorizado.value);
+        const local = obterPermissaoLocalIa(configCliente);
         departamentoAutorizado.value = local;
 
-        const remota = await consultarSessaoIaAtivaBackend();
+        const remota = await consultarSessaoIaAtivaBackend(configCliente);
         const autorizado = Boolean(local || remota);
         departamentoAutorizado.value = autorizado;
+
+        if (
+          exibirPreloaderNaAtivacao &&
+          !estadoAnterior &&
+          autorizado &&
+          !String(route.path || "").startsWith(rotaAgenteNormalizada.value) &&
+          mostrarPreloaderFn
+        ) {
+          mostrarPreloaderFn({
+            titulo: configMidia.value.titulo || "Assistente de IA",
+            subtitulo: "Habilitando assistente...",
+            iconeBootstrap: configMidia.value.iconeBootstrap || "bi-robot",
+            duracaoMinimaMs: 200,
+          });
+          if (esconderPreloaderFn) {
+            await esconderPreloaderFn();
+          }
+        }
 
         return autorizado;
       } finally {
@@ -64,9 +185,10 @@ export function useAgenteIa() {
     erro.value = "";
   }
 
-  function abrirRotaCompletaAgente() {
+  async function abrirRotaCompletaAgente() {
+    salvarMensagens(mensagens.value);
     painelAberto.value = false;
-    router.push(configMidia.value.rotaAgente || "/agente-ia");
+    await router.push(rotaAgenteNormalizada.value);
   }
 
   async function enviarPergunta() {
@@ -75,7 +197,7 @@ export function useAgenteIa() {
 
     erro.value = "";
     mensagens.value.push({
-      id: `u-${Date.now()}`,
+      id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       autor: "usuario",
       texto,
     });
@@ -92,10 +214,11 @@ export function useAgenteIa() {
         mensagem: texto,
         historico: historicoEnvio,
         contextoRota: route.fullPath,
+        config: configCliente,
       });
 
       mensagens.value.push({
-        id: `a-${Date.now()}`,
+        id: `a-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         autor: "agente",
         texto:
           typeof respostaTexto === "string"
@@ -109,28 +232,65 @@ export function useAgenteIa() {
     }
   }
 
+  const handleStorageSync = () =>
+    sincronizarPermissao({ exibirPreloaderNaAtivacao: true });
+
+  const handleMensagensSync = () => {
+    const salvas = carregarMensagensSalvas();
+    if (JSON.stringify(salvas) !== JSON.stringify(mensagens.value)) {
+      mensagens.value = salvas;
+    }
+  };
+
+  watch(
+    podeExibirIcone,
+    (visivel) => {
+      limparTimerVideo();
+      if (!visivel || configMidia.value.tipo !== "video") {
+        videoLiberado.value = false;
+        return;
+      }
+
+      timerVideo = setTimeout(() => {
+        videoLiberado.value = true;
+      }, 350);
+    },
+    { immediate: true }
+  );
+
   watch(
     () => route.fullPath,
-    () => {
-      sincronizarPermissao();
+    (novoCaminho) => {
+      handleMensagensSync();
+      if (String(novoCaminho || "").startsWith(rotaAgenteNormalizada.value)) {
+        painelAberto.value = false;
+      }
+      sincronizarPermissao({ exibirPreloaderNaAtivacao: true });
     }
   );
 
   onMounted(() => {
-    sincronizarPermissao();
-    window.addEventListener("storage", sincronizarPermissao);
-    window.addEventListener("erp-session-updated", sincronizarPermissao);
+    handleMensagensSync();
+    sincronizarPermissao({ exibirPreloaderNaAtivacao: false });
+    window.addEventListener("storage", handleStorageSync);
+    window.addEventListener(EVENTO_SESSAO_KEY, handleStorageSync);
+    window.addEventListener(EVENTO_SESSAO_LEGADO_KEY, handleStorageSync);
+    window.addEventListener(EVENTO_MSG_KEY, handleMensagensSync);
   });
 
   onUnmounted(() => {
-    window.removeEventListener("storage", sincronizarPermissao);
-    window.removeEventListener("erp-session-updated", sincronizarPermissao);
+    limparTimerVideo();
+    window.removeEventListener("storage", handleStorageSync);
+    window.removeEventListener(EVENTO_SESSAO_KEY, handleStorageSync);
+    window.removeEventListener(EVENTO_SESSAO_LEGADO_KEY, handleStorageSync);
+    window.removeEventListener(EVENTO_MSG_KEY, handleMensagensSync);
   });
 
   return {
     configMidia,
     departamentoAutorizado,
     podeExibirIcone,
+    videoLiberado,
     painelAberto,
     enviando,
     entrada,
@@ -139,6 +299,7 @@ export function useAgenteIa() {
     sincronizarPermissao,
     alternarPainel,
     abrirRotaCompletaAgente,
+    limparConversa,
     enviarPergunta,
   };
 }

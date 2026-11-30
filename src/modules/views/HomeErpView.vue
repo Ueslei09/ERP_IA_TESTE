@@ -2,30 +2,35 @@
 <template>
   <NavbarErp />
 
-  <AgenteIaView v-if="isAgenteIaRoute" />
-  <RelatorioClientes v-else-if="isRelatorioClientesRoute" />
-  <CadastroFuncionario v-else-if="isFuncionarioRoute" />
-  <CadastroUsuario v-else-if="isUsuarioRoute" />
-  <CadastroDepartamento v-else-if="isDepartamentoRoute" />
-  <Tipodeoperacao v-else-if="isTipoOperacaoRoute" />
-  <CadastroPerfilCliente v-else-if="isPerfilClienteRoute" />
-  <NeighborhoodRegistrationPanel v-else-if="isNeighborhoodRoute" />
-  <CityRegistrationPanel v-else-if="isCityRoute" />
-  <StateRegistrationPanel v-else-if="isStateRoute" />
-  <CadastroTipoPagamento v-else-if="isTipoPagamentoRoute" />
-  <CadastroClientes v-else-if="isCustomerRoute" />
-  <HomeErpPanel v-else />
+  <Transition name="erp-painel-fade" mode="out-in">
+    <AgenteIaView v-if="isAgenteIaRoute" key="agente-ia" />
+    <RelatorioClientes v-else-if="isRelatorioClientesRoute" key="relatorio-clientes" />
+    <CadastroFuncionario v-else-if="isFuncionarioRoute" key="funcionarios" />
+    <CadastroUsuario v-else-if="isUsuarioRoute" key="usuarios" />
+    <CadastroDepartamento v-else-if="isDepartamentoRoute" key="departamentos" />
+    <Tipodeoperacao v-else-if="isTipoOperacaoRoute" key="tipos-operacao" />
+    <CadastroPerfilCliente v-else-if="isPerfilClienteRoute" key="perfis-cliente" />
+    <NeighborhoodRegistrationPanel v-else-if="isNeighborhoodRoute" key="bairros" />
+    <CityRegistrationPanel v-else-if="isCityRoute" key="cidades" />
+    <StateRegistrationPanel v-else-if="isStateRoute" key="estados" />
+    <CadastroTipoPagamento v-else-if="isTipoPagamentoRoute" key="tipos-pagamento" />
+    <CadastroClientes v-else-if="isCustomerRoute" key="clientes" />
+    <HomeErpPanel v-else key="home-panel" />
+  </Transition>
 
   <AgenteIaWidget />
+  <GlobalPreloaderOverlay />
 </template>
 
 <script setup>
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import { useRoute } from "vue-router";
 import NavbarErp from "@/shared/components/NavbarErp.vue";
 import HomeErpPanel from "../components/HomeErpPanel.vue";
 import AgenteIaView from "@/shared/AgentedeIAIcon/components/AgenteIaView.vue";
 import AgenteIaWidget from "@/shared/AgentedeIAIcon/components/AgenteIaWidget.vue";
+import GlobalPreloaderOverlay from "@/shared/GlobalPreloader/components/GlobalPreloaderOverlay.vue";
+import { useGlobalPreloader } from "@/shared/GlobalPreloader/composables/useGlobalPreloader.js";
 
 import StateRegistrationPanel from "@/shared/components/ControlesPessoas/StateRegistrationPanel.vue";
 import CityRegistrationPanel from "@/shared/components/ControlesPessoas/CityRegistration.vue";
@@ -40,6 +45,7 @@ import CadastroFuncionario from "@/modules/cadastros-gerais/cadastro-funcionario
 import CadastroUsuario from "@/modules/cadastros-gerais/cadastro-usuarios/components/CadastroUsuario.vue";
 
 const route = useRoute();
+const { mostrarPreloader, esconderPreloader } = useGlobalPreloader();
 
 const isNeighborhoodRoute = computed(
   () => route.name === "bairros" || route.path === "/cadastros/bairros"
@@ -102,4 +108,38 @@ const isUsuarioRoute = computed(
 const isAgenteIaRoute = computed(
   () => route.name === "agente-ia" || route.path === "/agente-ia"
 );
+
+watch(
+  () => route.fullPath,
+  async (novoPath, antigoPath) => {
+    if (!antigoPath || novoPath === antigoPath) return;
+
+    const indoParaAgente = String(novoPath).startsWith("/agente-ia");
+    const voltandoDeAgente = String(antigoPath).startsWith("/agente-ia");
+
+    if (indoParaAgente || voltandoDeAgente) {
+      mostrarPreloader({
+        titulo: indoParaAgente ? "Agente IA ERP" : "Carregando painel",
+        subtitulo: indoParaAgente
+          ? "Preparando assistente..."
+          : "Aguardando carregamento da tela...",
+        iconeBootstrap: indoParaAgente ? "bi-robot" : "bi-cpu-fill",
+        duracaoMinimaMs: 220,
+      });
+      await esconderPreloader();
+    }
+  }
+);
 </script>
+
+<style scoped>
+.erp-painel-fade-enter-active,
+.erp-painel-fade-leave-active {
+  transition: opacity 0.18s ease;
+}
+
+.erp-painel-fade-enter-from,
+.erp-painel-fade-leave-to {
+  opacity: 0;
+}
+</style>

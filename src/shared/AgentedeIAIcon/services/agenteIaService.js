@@ -5,47 +5,94 @@ const API_BASE_URL = (
 const AGENTE_IA_API_PATH =
   import.meta.env.VITE_AGENTE_IA_API_PATH || "/api/v1/agente-ia/chat";
 
-function obterTokenSessao() {
+const AGENTE_IA_SESSAO_PATH =
+  import.meta.env.VITE_AGENTE_IA_SESSAO_PATH || "/api/auth/ia/sessao-ativa";
+
+const CHAVES_TOKEN_PADRAO = [
+  "agente_ia_token",
+  "erp_ia_token",
+  "erp_jwt_token",
+  "auth_token",
+  "token",
+];
+
+const CHAVES_USUARIO_PADRAO = [
+  "agente_ia_user",
+  "erp_ia_user",
+  "erp_user",
+  "user",
+];
+
+const CHAVES_SESSAO_PADRAO = [
+  "agente_ia_sessao",
+  "erp_ia_sessao",
+  "erp_sessao_ia",
+  "ia_sessao",
+];
+
+function lerValorStorage(chaves = []) {
   if (typeof window === "undefined") return "";
-  return (
-    localStorage.getItem("erp_ia_token") ||
-    localStorage.getItem("erp_jwt_token") ||
-    localStorage.getItem("token") ||
-    sessionStorage.getItem("erp_ia_token") ||
-    sessionStorage.getItem("erp_jwt_token") ||
-    ""
-  );
-}
-
-function lerJsonStorage(chaves) {
-  if (typeof window === "undefined") return null;
   for (const chave of chaves) {
-    const bruto = localStorage.getItem(chave) || sessionStorage.getItem(chave);
-    if (!bruto) continue;
-    try {
-      return JSON.parse(bruto);
-    } catch {
-      // ignora JSON inválido
-    }
+    if (!chave) continue;
+    const valor = localStorage.getItem(chave) || sessionStorage.getItem(chave);
+    if (valor) return valor;
   }
-  return null;
+  return "";
 }
 
-export function obterConfigMidiaAgenteIa() {
+function lerJsonStorage(chaves = []) {
+  const bruto = lerValorStorage(chaves);
+  if (!bruto) return null;
+  try {
+    return JSON.parse(bruto);
+  } catch {
+    return null;
+  }
+}
+
+export function obterTokenSessao(config = {}) {
+  const chavesExtras = Array.isArray(config.chavesToken)
+    ? config.chavesToken
+    : [];
+  return lerValorStorage([...chavesExtras, ...CHAVES_TOKEN_PADRAO]);
+}
+
+export function obterConfigMidiaAgenteIa(override = {}) {
+  const tipoEnv = import.meta.env.VITE_AGENTE_IA_TIPO;
+  const srcEnv = import.meta.env.VITE_AGENTE_IA_MIDIA_SRC;
+  const posterEnv = import.meta.env.VITE_AGENTE_IA_POSTER_SRC;
+
   return {
-    tipo: "icon", // "icon" | "image" | "gif" | "video"
-    iconeBootstrap: "bi-robot",
-    iconeSecundarioErp: "bi-cpu-fill",
-    src: "",
-    alt: "Agente de IA do ERP",
-    titulo: "Agente IA ERP",
-    subtitulo: "Assistente inteligente do ERP",
-    rotaAgente: "/agente-ia",
+    tipo: override.tipo || tipoEnv || (srcEnv ? "video" : "icon"),
+    iconeBootstrap: override.iconeBootstrap || "bi-robot",
+    iconeSecundarioErp: override.iconeSecundarioErp || "bi-cpu-fill",
+    src: override.src ?? srcEnv ?? "",
+    poster: override.poster ?? posterEnv ?? "",
+    alt:
+      override.alt ||
+      import.meta.env.VITE_AGENTE_IA_TITULO ||
+      "Assistente de IA",
+    titulo:
+      override.titulo ||
+      import.meta.env.VITE_AGENTE_IA_TITULO ||
+      "Assistente de IA",
+    subtitulo:
+      override.subtitulo ||
+      import.meta.env.VITE_AGENTE_IA_SUBTITULO ||
+      "Relatórios e suporte inteligente",
+    rotaAgente:
+      override.rotaAgente ||
+      import.meta.env.VITE_AGENTE_IA_ROTA ||
+      "/agente-ia",
   };
 }
 
-export function usuarioDepartamentoPermiteIa(usuario = null) {
-  const alvo = usuario || lerJsonStorage(["erp_ia_user", "erp_user", "user"]);
+export function usuarioDepartamentoPermiteIa(usuario = null, config = {}) {
+  const chavesUsuario = Array.isArray(config.chavesUsuario)
+    ? [...config.chavesUsuario, ...CHAVES_USUARIO_PADRAO]
+    : CHAVES_USUARIO_PADRAO;
+
+  const alvo = usuario || lerJsonStorage(chavesUsuario);
   if (!alvo) return false;
 
   if (alvo.ia && typeof alvo.ia.habilitada === "boolean") {
@@ -69,31 +116,41 @@ export function usuarioDepartamentoPermiteIa(usuario = null) {
   return Boolean(flag);
 }
 
-export function obterPermissaoLocalIa() {
-  const sessaoIaSalva = lerJsonStorage([
-    "erp_ia_sessao",
-    "erp_sessao_ia",
-    "ia_sessao",
-  ]);
+export function obterPermissaoLocalIa(config = {}) {
+  if (typeof config.permitido === "boolean") {
+    return config.permitido;
+  }
+
+  const chavesSessao = Array.isArray(config.chavesSessao)
+    ? [...config.chavesSessao, ...CHAVES_SESSAO_PADRAO]
+    : CHAVES_SESSAO_PADRAO;
+
+  const sessaoIaSalva = lerJsonStorage(chavesSessao);
   if (sessaoIaSalva && typeof sessaoIaSalva.habilitada === "boolean") {
     return sessaoIaSalva.habilitada;
   }
 
-  const loginResult = lerJsonStorage(["erp_login_result", "auth_result"]);
+  const loginResult = lerJsonStorage([
+    ...(Array.isArray(config.chavesLogin) ? config.chavesLogin : []),
+    "erp_login_result",
+    "auth_result",
+  ]);
   if (loginResult?.ia && typeof loginResult.ia.habilitada === "boolean") {
     return loginResult.ia.habilitada;
   }
 
-  const usuario = lerJsonStorage(["erp_ia_user", "erp_user", "user"]);
-  return usuarioDepartamentoPermiteIa(usuario);
+  return usuarioDepartamentoPermiteIa(null, config);
 }
 
-export async function consultarSessaoIaAtivaBackend() {
-  const token = obterTokenSessao();
+export async function consultarSessaoIaAtivaBackend(config = {}) {
+  const token = config.token || obterTokenSessao(config);
   if (!token) return false;
 
+  const baseUrl = (config.apiBaseUrl || API_BASE_URL).replace(/\/+$/, "");
+  const sessaoPath = config.sessaoPath || AGENTE_IA_SESSAO_PATH;
+
   try {
-    const resp = await fetch(`${API_BASE_URL}/api/auth/ia/sessao-ativa`, {
+    const resp = await fetch(`${baseUrl}${sessaoPath}`, {
       method: "GET",
       headers: {
         "Content-Type": "application/json",
@@ -112,10 +169,13 @@ export async function enviarMensagemAgenteIa({
   mensagem,
   historico = [],
   contextoRota = "",
+  config = {},
 }) {
-  const token = obterTokenSessao();
+  const token = config.token || obterTokenSessao(config);
+  const baseUrl = (config.apiBaseUrl || API_BASE_URL).replace(/\/+$/, "");
+  const chatPath = config.chatPath || AGENTE_IA_API_PATH;
 
-  const resposta = await fetch(`${API_BASE_URL}${AGENTE_IA_API_PATH}`, {
+  const resposta = await fetch(`${baseUrl}${chatPath}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
