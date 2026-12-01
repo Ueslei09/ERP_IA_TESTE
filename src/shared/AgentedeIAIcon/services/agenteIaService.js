@@ -66,8 +66,8 @@ export function obterConfigMidiaAgenteIa(override = {}) {
     tipo: override.tipo || tipoEnv || (srcEnv ? "video" : "icon"),
     iconeBootstrap: override.iconeBootstrap || "bi-robot",
     iconeSecundarioErp: override.iconeSecundarioErp || "bi-cpu-fill",
-    src: override.src ?? srcEnv ?? "",
-    poster: override.poster ?? posterEnv ?? "",
+    src: override.src ?? srcEnv ?? "/IA_icone 2.mp4",
+    poster: override.poster ?? posterEnv ?? "/IA_imagem.jpg",
     alt:
       override.alt ||
       import.meta.env.VITE_AGENTE_IA_TITULO ||
