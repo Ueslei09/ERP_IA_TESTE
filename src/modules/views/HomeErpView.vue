@@ -4,6 +4,7 @@
 
   <Transition name="erp-painel-fade" mode="out-in">
     <AgenteIaView v-if="isAgenteIaRoute" key="agente-ia" />
+    <CadastrosFiscaisPanel v-else-if="isFiscalCadastrosRoute" key="cadastros-fiscais" />
     <RelatorioClientes v-else-if="isRelatorioClientesRoute" key="relatorio-clientes" />
     <CadastroFuncionario v-else-if="isFuncionarioRoute" key="funcionarios" />
     <CadastroUsuario v-else-if="isUsuarioRoute" key="usuarios" />
@@ -31,6 +32,7 @@ import AgenteIaView from "@/shared/AgentedeIAIcon/components/AgenteIaView.vue";
 import AgenteIaWidget from "@/shared/AgentedeIAIcon/components/AgenteIaWidget.vue";
 import GlobalPreloaderOverlay from "@/shared/GlobalPreloader/components/GlobalPreloaderOverlay.vue";
 import { useGlobalPreloader } from "@/shared/GlobalPreloader/composables/useGlobalPreloader.js";
+import CadastrosFiscaisPanel from "@/shared/CadastroFiscais/components/CadastroFiscaisPanel.vue";
 
 import StateRegistrationPanel from "@/shared/components/ControlesPessoas/StateRegistrationPanel.vue";
 import CityRegistrationPanel from "@/shared/components/ControlesPessoas/CityRegistration.vue";
@@ -107,6 +109,9 @@ const isUsuarioRoute = computed(
 
 const isAgenteIaRoute = computed(
   () => route.name === "agente-ia" || route.path === "/agente-ia"
+);
+const isFiscalCadastrosRoute = computed(
+  () => route.path === "/cadastros/fiscal" || route.name === "cadastros-fiscal"
 );
 
 watch(

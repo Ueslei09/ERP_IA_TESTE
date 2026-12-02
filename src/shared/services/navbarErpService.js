@@ -62,6 +62,8 @@ export const navbarErpConfig = {
             { label: "Tipos de Operação", to: "/cadastros/tipos-operacao", icon: "bi-diagram-3" },
             { label: "Cadastro de Departamentos", to: "/cadastros/departamentos", icon: "bi-diagram-2",},
             {label: "Cadastro de Funcionários",to: "/cadastros/funcionarios",icon: "bi-person-badge",},
+            { label: "Cadastros Fiscais (NCM/CFOP)", to: "/cadastros/fiscal", icon: "bi-receipt-cutoff" },
+         
           ],
         },
         {

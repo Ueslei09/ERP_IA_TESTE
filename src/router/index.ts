@@ -105,6 +105,16 @@ const router = createRouter({
       component: HomeErpView,
       meta: { requiresAuth: true },
     },
+    {
+  path: "/cadastros/fiscal",
+  name: "cadastros-fiscal",
+  component: HomeErpView,
+  meta: {
+    requiresAuth: true,
+    titulo: "Cadastros Fiscais (NCM / CFOP / Tributações)",
+  },
+},
+
   ],
 });
 
