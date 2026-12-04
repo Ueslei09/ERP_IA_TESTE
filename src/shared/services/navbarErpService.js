@@ -1,4 +1,9 @@
 // src/shared/services/navbarErpService.js
+import { EMISSOR_NFE_ROUTES } from "@/modules/emissor-fiscal/services/emissorNfeService.js";
+import { CONTAS_RECEBER_ROUTES } from "@/modules/contas-receber/services/contasReceberService.js";
+import { SAIDAS_NOTAS_ROUTES } from "@/modules/notas-saidas/services/saidasNotasService.js";
+import { PLANO_CONTAS_CENTROS_CUSTO_ROUTES } from "@/modules/financeiro-contabil/services/planoContasCentrosCustoService.js";
+
 export const navbarErpConfig = {
   brand: {
     type: "text", // "image" | "text" | "icon"
@@ -60,10 +65,9 @@ export const navbarErpConfig = {
             { label: "Tipos de Pagamento", to: "/cadastros/tipos-pagamento", icon: "bi-credit-card" },
             { label: "Perfil de Clientes", to: "/cadastros/perfis-cliente", icon: "bi-person-vcard" },
             { label: "Tipos de Operação", to: "/cadastros/tipos-operacao", icon: "bi-diagram-3" },
-            { label: "Cadastro de Departamentos", to: "/cadastros/departamentos", icon: "bi-diagram-2",},
-            {label: "Cadastro de Funcionários",to: "/cadastros/funcionarios",icon: "bi-person-badge",},
+            { label: "Cadastro de Departamentos", to: "/cadastros/departamentos", icon: "bi-diagram-2" },
+            { label: "Cadastro de Funcionários", to: "/cadastros/funcionarios", icon: "bi-person-badge" },
             { label: "Cadastros Fiscais (NCM/CFOP)", to: "/cadastros/fiscal", icon: "bi-receipt-cutoff" },
-         
           ],
         },
         {
@@ -75,6 +79,7 @@ export const navbarErpConfig = {
             { label: "Saldos e Almoxarifado", to: "/estoque/saldos", icon: "bi-boxes" },
             { label: "Movimentações", to: "/estoque/movimentacoes", icon: "bi-arrow-left-right" },
             { label: "Inventário", to: "/estoque/inventario", icon: "bi-clipboard-check" },
+            { label: "Produtos (Vínculo Fiscal)", to: "/cadastros/produtos-fiscais", icon: "bi-box-seam" },
           ],
         },
       ],
@@ -93,7 +98,22 @@ export const navbarErpConfig = {
             { label: "Cadastro de Bancos", to: "/financeiro/bancos", icon: "bi-bank" },
             { label: "Contas", to: "/financeiro/contas", icon: "bi-credit-card-2-front" },
             { label: "A Pagar", to: "/financeiro/a-pagar", icon: "bi-arrow-up-right-circle" },
-            { label: "Contas a Receber", to: "/financeiro/contas-a-receber", icon: "bi-arrow-down-left-circle" },
+            {
+              id: "contas-a-receber",
+              label: "Contas a Receber",
+              name: "contas-a-receber",
+              to: CONTAS_RECEBER_ROUTES.contasReceber,
+              path: CONTAS_RECEBER_ROUTES.contasReceber,
+              icon: "bi-arrow-down-left-circle",
+            },
+            {
+              id: "plano-contas-centros-custo",
+              label: "Plano de Contas / Centros de Custo",
+              name: "plano-contas-centros-custo",
+              to: PLANO_CONTAS_CENTROS_CUSTO_ROUTES.cadastro,
+              path: PLANO_CONTAS_CENTROS_CUSTO_ROUTES.cadastro,
+              icon: "bi-journal-bookmark",
+            },
           ],
         },
       ],
@@ -110,10 +130,23 @@ export const navbarErpConfig = {
           icon: "bi-receipt",
           routines: [
             { label: "Vendas / Orçamento", to: "/comercial/vendas-orcamento", icon: "bi-file-earmark-text" },
-            { label: "Emitir Notas", to: "/comercial/emitir-notas", icon: "bi-receipt-cutoff" },
+            {
+              id: "emitir-notas",
+              label: "Emitir Notas",
+              name: "emitir-notas",
+              to: EMISSOR_NFE_ROUTES.emissorNfe,
+              icon: "bi-receipt-cutoff",
+            },
             { label: "PDV", to: "/comercial/pdv", icon: "bi-pc-display" },
             { label: "Entradas de Notas", to: "/comercial/entradas-notas", icon: "bi-box-arrow-in-down" },
-            { label: "Saídas de Notas", to: "/comercial/saidas-notas", icon: "bi-box-arrow-up" },
+            {
+              id: "saidas-notas",
+              label: "Saídas de Notas",
+              name: "saidas-notas",
+              to: SAIDAS_NOTAS_ROUTES.saidasNotas,
+              path: SAIDAS_NOTAS_ROUTES.saidasNotas,
+              icon: "bi-box-arrow-up",
+            },
           ],
         },
       ],

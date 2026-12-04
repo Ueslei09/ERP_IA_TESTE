@@ -1,17 +1,35 @@
 // src/router/index.js
 import { createRouter, createWebHistory } from "vue-router";
 import { useGlobalPreloader } from "@/shared/GlobalPreloader/composables/useGlobalPreloader.js";
+import { EMISSOR_NFE_ROUTES } from "@/modules/emissor-fiscal/services/emissorNfeService.js";
+import { CONTAS_RECEBER_ROUTES } from "@/modules/contas-receber/services/contasReceberService.js";
+import { SAIDAS_NOTAS_ROUTES } from "@/modules/notas-saidas/services/saidasNotasService.js";
+import { PLANO_CONTAS_CENTROS_CUSTO_ROUTES } from "@/modules/financeiro-contabil/services/planoContasCentrosCustoService.js";
 
 import LoginView from "../login/views/LoginView.vue";
 import HomeErpView from "../modules/views/HomeErpView.vue";
 
+const CHAVES_SESSAO = [
+  "erp_ia_token",
+  "erp_jwt_token",
+  "token",
+  "erp_tenant_id",
+  "tenant_id",
+  "empresa_id",
+  "erp_user",
+  "usuario",
+  "user",
+  "sessao_erp",
+];
 
 function hasValidSessionToken() {
   if (typeof window === "undefined") return false;
   return Boolean(
     localStorage.getItem("erp_ia_token") ||
       localStorage.getItem("erp_jwt_token") ||
-      sessionStorage.getItem("erp_ia_token")
+      localStorage.getItem("token") ||
+      sessionStorage.getItem("erp_ia_token") ||
+      sessionStorage.getItem("erp_jwt_token")
   );
 }
 
@@ -106,19 +124,84 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
-  path: "/cadastros/fiscal",
-  name: "cadastros-fiscal",
-  component: HomeErpView,
-  meta: {
-    requiresAuth: true,
-    titulo: "Cadastros Fiscais (NCM / CFOP / Tributações)",
-  },
-},
-
+      path: "/cadastros/fiscal",
+      name: "cadastros-fiscal",
+      component: HomeErpView,
+      meta: {
+        requiresAuth: true,
+        titulo: "Cadastros Fiscais (NCM / CFOP / Tributações)",
+      },
+    },
+    {
+      path: "/cadastros/produtos-fiscais",
+      name: "produtos-fiscais",
+      component: HomeErpView,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: EMISSOR_NFE_ROUTES.emissorNfe,
+      name: "emitir-notas",
+      component: HomeErpView,
+      meta: {
+        requiresAuth: true,
+        titulo: "Emitir Notas (NF-e)",
+      },
+    },
+    {
+      path: SAIDAS_NOTAS_ROUTES.saidasNotas,
+      name: "saidas-notas",
+      component: HomeErpView,
+      meta: {
+        requiresAuth: true,
+        titulo: "Saídas de Notas",
+      },
+    },
+    {
+      path: CONTAS_RECEBER_ROUTES.contasReceber,
+      name: "contas-a-receber",
+      component: HomeErpView,
+      meta: {
+        requiresAuth: true,
+        titulo: "Contas a Receber",
+      },
+    },
+    {
+      path: PLANO_CONTAS_CENTROS_CUSTO_ROUTES.cadastro,
+      name: "plano-contas-centros-custo",
+      component: HomeErpView,
+      meta: {
+        requiresAuth: true,
+        titulo: "Plano de Contas e Centros de Custo",
+      },
+    },
   ],
 });
 
+export function limparSessaoERedirecionarLogin() {
+  if (typeof window === "undefined") return;
 
+  for (const chave of CHAVES_SESSAO) {
+    localStorage.removeItem(chave);
+    sessionStorage.removeItem(chave);
+  }
+
+  if (router.currentRoute.value.name !== "login") {
+    router.replace({ name: "login" });
+  }
+}
+
+// Intercepta globalmente qualquer fetch que devolva 401 (sessão expirada/inválida)
+if (typeof window !== "undefined" && !window.__erpFetchInterceptorInstalled) {
+  window.__erpFetchInterceptorInstalled = true;
+  const fetchOriginal = window.fetch.bind(window);
+  window.fetch = async (...args) => {
+    const resposta = await fetchOriginal(...args);
+    if (resposta.status === 401 && router.currentRoute.value.name !== "login") {
+      limparSessaoERedirecionarLogin();
+    }
+    return resposta;
+  };
+}
 
 const { mostrarPreloader, esconderPreloader } = useGlobalPreloader();
 

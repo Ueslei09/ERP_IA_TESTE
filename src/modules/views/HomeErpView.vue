@@ -4,7 +4,15 @@
 
   <Transition name="erp-painel-fade" mode="out-in">
     <AgenteIaView v-if="isAgenteIaRoute" key="agente-ia" />
+    <EmissorNfePanel v-else-if="isEmissorNfeRoute" key="emissor-nfe" />
+    <SaidasNotasPanel v-else-if="isSaidasNotasRoute" key="saidas-notas" />
+    <ContasReceberPanel v-else-if="isContasReceberRoute" key="contas-receber" />
+    <PlanoContasCentrosCustoPanel
+      v-else-if="isPlanoContasCentrosCustoRoute"
+      key="plano-contas-centros-custo"
+    />
     <CadastrosFiscaisPanel v-else-if="isFiscalCadastrosRoute" key="cadastros-fiscais" />
+    <ProdutosFiscaisPanel v-else-if="isProdutosFiscaisRoute" key="produtos-fiscais" />
     <RelatorioClientes v-else-if="isRelatorioClientesRoute" key="relatorio-clientes" />
     <CadastroFuncionario v-else-if="isFuncionarioRoute" key="funcionarios" />
     <CadastroUsuario v-else-if="isUsuarioRoute" key="usuarios" />
@@ -33,6 +41,14 @@ import AgenteIaWidget from "@/shared/AgentedeIAIcon/components/AgenteIaWidget.vu
 import GlobalPreloaderOverlay from "@/shared/GlobalPreloader/components/GlobalPreloaderOverlay.vue";
 import { useGlobalPreloader } from "@/shared/GlobalPreloader/composables/useGlobalPreloader.js";
 import CadastrosFiscaisPanel from "@/shared/CadastroFiscais/components/CadastroFiscaisPanel.vue";
+import EmissorNfePanel from "@/modules/emissor-fiscal/components/EmissorNfePanel.vue";
+import { EMISSOR_NFE_ROUTES } from "@/modules/emissor-fiscal/services/emissorNfeService.js";
+import SaidasNotasPanel from "@/modules/notas-saidas/components/SaidasNotasPanel.vue";
+import { SAIDAS_NOTAS_ROUTES } from "@/modules/notas-saidas/services/saidasNotasService.js";
+import ContasReceberPanel from "@/modules/contas-receber/components/ContasReceberPanel.vue";
+import { CONTAS_RECEBER_ROUTES } from "@/modules/contas-receber/services/contasReceberService.js";
+import PlanoContasCentrosCustoPanel from "@/modules/financeiro-contabil/components/PlanoContasCentrosCustoPanel.vue";
+import { PLANO_CONTAS_CENTROS_CUSTO_ROUTES } from "@/modules/financeiro-contabil/services/planoContasCentrosCustoService.js";
 
 import StateRegistrationPanel from "@/shared/components/ControlesPessoas/StateRegistrationPanel.vue";
 import CityRegistrationPanel from "@/shared/components/ControlesPessoas/CityRegistration.vue";
@@ -41,6 +57,7 @@ import CadastroTipoPagamento from "@/shared/components/ControlesPessoas/Cadastro
 import CadastroClientes from "@/modules/cadastros-gerais/pessoas/cadastro-clientes/components/CadastroClientes.vue";
 import CadastroPerfilCliente from "@/shared/components/ControlesPessoas/CadastroPerfilCliente.vue";
 import Tipodeoperacao from "@/shared/components/ControlesPessoas/Tipodeoperacao.vue";
+import ProdutosFiscaisPanel from "@/modules/produtos-fiscais/components/ProdutosFiscaisPanel.vue";
 import RelatorioClientes from "@/modules/cadastros-gerais/pessoas/relatorios-gerais/relatorio-clientes/components/RelatorioClientes.vue";
 import CadastroDepartamento from "@/shared/components/ControlesPessoas/CadastroDepartamento.vue";
 import CadastroFuncionario from "@/modules/cadastros-gerais/cadastro-funcionarios/components/CadastroFuncionarios.vue";
@@ -110,8 +127,43 @@ const isUsuarioRoute = computed(
 const isAgenteIaRoute = computed(
   () => route.name === "agente-ia" || route.path === "/agente-ia"
 );
+
 const isFiscalCadastrosRoute = computed(
   () => route.path === "/cadastros/fiscal" || route.name === "cadastros-fiscal"
+);
+
+const isProdutosFiscaisRoute = computed(
+  () =>
+    route.path === "/cadastros/produtos-fiscais" ||
+    route.name === "produtos-fiscais"
+);
+
+const isEmissorNfeRoute = computed(
+  () =>
+    route.path === EMISSOR_NFE_ROUTES.emissorNfe ||
+    route.path === "/fiscal/emitir-nfe" ||
+    route.name === "emissor-nfe" ||
+    route.name === "emitir-notas"
+);
+
+const isSaidasNotasRoute = computed(
+  () =>
+    route.path === SAIDAS_NOTAS_ROUTES.saidasNotas ||
+    route.path === "/comercial/saidas-notas" ||
+    route.name === "saidas-notas"
+);
+
+const isContasReceberRoute = computed(
+  () =>
+    route.path === CONTAS_RECEBER_ROUTES.contasReceber ||
+    route.name === "contas-a-receber"
+);
+
+const isPlanoContasCentrosCustoRoute = computed(
+  () =>
+    route.path === PLANO_CONTAS_CENTROS_CUSTO_ROUTES.cadastro ||
+    route.path === "/financeiro/plano-contas-centros-custo" ||
+    route.name === "plano-contas-centros-custo"
 );
 
 watch(
