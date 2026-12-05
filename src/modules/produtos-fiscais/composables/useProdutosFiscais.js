@@ -17,6 +17,7 @@ function criarFormProdutoInicial() {
     origem_mercadoria: 0,
     preco_custo: 0,
     preco_venda: 0,
+    quantidade: 0,
     aliquota_icms: 0,
     ativo: true,
   };
@@ -101,12 +102,13 @@ export function useProdutosFiscais({ autoCarregar = true } = {}) {
       origem_mercadoria: Number(item.origem_mercadoria ?? 0),
       preco_custo: Number(item.preco_custo ?? 0),
       preco_venda: Number(item.preco_venda ?? 0),
+      quantidade: Number(item.quantidade ?? item.estoque ?? 0),
       aliquota_icms: Number(item.aliquota_icms ?? 0),
       ativo: item.ativo !== undefined ? Boolean(item.ativo) : true,
     });
   }
 
- async function carregarDados(termoBusca = busca.value) {
+  async function carregarDados(termoBusca = busca.value) {
     carregando.value = true;
     limparAvisos();
     try {
@@ -139,8 +141,11 @@ export function useProdutosFiscais({ autoCarregar = true } = {}) {
     salvando.value = true;
     limparAvisos();
     try {
-      await produtosFiscaisService.salvarProduto({ ...formProduto });
-      mensagemSucesso.value = "Produto salvo com vínculo fiscal.";
+      await produtosFiscaisService.salvarProduto({
+        ...formProduto,
+        quantidade: Number(formProduto.quantidade ?? 0),
+      });
+      mensagemSucesso.value = "Produto salvo com vínculo fiscal e quantidade.";
       resetFormProduto();
       produtos.value = await produtosFiscaisService.listarProdutos({
         busca: busca.value,

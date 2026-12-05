@@ -166,7 +166,7 @@
                   </select>
                 </div>
 
-                <div class="col-6">
+                <div class="col-12 col-sm-4">
                   <label class="form-label small fw-semibold">Preço Custo (R$)</label>
                   <input
                     v-model.number="formProduto.preco_custo"
@@ -177,7 +177,7 @@
                   />
                 </div>
 
-                <div class="col-6">
+                <div class="col-6 col-sm-4">
                   <label class="form-label small fw-semibold">Preço Venda (R$)*</label>
                   <input
                     v-model.number="formProduto.preco_venda"
@@ -185,6 +185,19 @@
                     step="0.01"
                     min="0"
                     class="form-control form-control-sm"
+                    required
+                  />
+                </div>
+
+                <div class="col-6 col-sm-4">
+                  <label class="form-label small fw-semibold">Quantidade*</label>
+                  <input
+                    v-model.number="formProduto.quantidade"
+                    type="number"
+                    step="0.001"
+                    min="0"
+                    class="form-control form-control-sm"
+                    placeholder="0"
                     required
                   />
                 </div>
@@ -218,15 +231,16 @@
                 <thead class="table-light">
                   <tr>
                     <th>Produto / SKU</th>
-                    <th style="width: 105px;">NCM</th>
-                    <th style="width: 80px;">CFOP</th>
+                    <th style="width: 100px;">NCM</th>
+                    <th style="width: 75px;">CFOP</th>
+                    <th style="width: 85px;">Qtd</th>
                     <th style="width: 105px;">Venda</th>
-                    <th style="width: 60px;"></th>
+                    <th style="width: 55px;"></th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr v-if="!produtos.length">
-                    <td colspan="5" class="text-center py-4 text-muted small">
+                    <td colspan="6" class="text-center py-4 text-muted small">
                       Nenhum produto cadastrado para este tenant.
                     </td>
                   </tr>
@@ -237,6 +251,7 @@
                     </td>
                     <td class="font-monospace small">{{ p.ncm || "-" }}</td>
                     <td class="font-monospace small">{{ p.cfop_padrao || "-" }}</td>
+                    <td class="font-monospace small">{{ Number(p.quantidade ?? 0) }}</td>
                     <td class="small">R$ {{ Number(p.preco_venda || 0).toFixed(2) }}</td>
                     <td class="text-end">
                       <button
