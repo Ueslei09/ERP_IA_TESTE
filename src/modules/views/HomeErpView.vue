@@ -24,6 +24,10 @@
     <StateRegistrationPanel v-else-if="isStateRoute" key="estados" />
     <CadastroTipoPagamento v-else-if="isTipoPagamentoRoute" key="tipos-pagamento" />
     <CadastroClientes v-else-if="isCustomerRoute" key="clientes" />
+    <RelatorioContasReceberPanel
+      v-else-if="isRelatorioContasReceberRoute"
+      key="relatorio-contas-a-receber"
+    />
     <HomeErpPanel v-else key="home-panel" />
   </Transition>
 
@@ -62,6 +66,8 @@ import RelatorioClientes from "@/modules/cadastros-gerais/pessoas/relatorios-ger
 import CadastroDepartamento from "@/shared/components/ControlesPessoas/CadastroDepartamento.vue";
 import CadastroFuncionario from "@/modules/cadastros-gerais/cadastro-funcionarios/components/CadastroFuncionarios.vue";
 import CadastroUsuario from "@/modules/cadastros-gerais/cadastro-usuarios/components/CadastroUsuario.vue";
+import RelatorioContasReceberPanel from "@/modules/relatorios-financeiros/components/RelatorioContasReceberPanel.vue";
+import { RELATORIOS_CONTAS_RECEBER_ROUTES } from "@/modules/relatorios-financeiros/services/relatorioContasReceberService.js";
 
 const route = useRoute();
 const { mostrarPreloader, esconderPreloader } = useGlobalPreloader();
@@ -164,6 +170,13 @@ const isPlanoContasCentrosCustoRoute = computed(
     route.path === PLANO_CONTAS_CENTROS_CUSTO_ROUTES.cadastro ||
     route.path === "/financeiro/plano-contas-centros-custo" ||
     route.name === "plano-contas-centros-custo"
+);
+
+const isRelatorioContasReceberRoute = computed(
+  () =>
+    route.path === RELATORIOS_CONTAS_RECEBER_ROUTES.contasReceber ||
+    route.path === "/relatorios/contas-a-receber" ||
+    route.name === "relatorio-contas-a-receber"
 );
 
 watch(

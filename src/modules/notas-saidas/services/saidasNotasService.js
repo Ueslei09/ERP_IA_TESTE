@@ -1,4 +1,3 @@
-// src/modules/comercial/saidas-notas/services/saidasNotasService.js
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:3001"
 ).replace(/\/+$/, "");
@@ -95,11 +94,48 @@ async function requisicao(caminho, opcoes = {}) {
   return dados;
 }
 
+function normalizarItemSaida(row) {
+  if (!row || typeof row !== "object") return row;
+
+  const notaPai = Array.isArray(row.notas_fiscais_saida)
+    ? row.notas_fiscais_saida[0] || null
+    : row.notas_fiscais_saida && typeof row.notas_fiscais_saida === "object"
+      ? row.notas_fiscais_saida
+      : null;
+
+  const clienteDaNota = Array.isArray(notaPai?.clientes)
+    ? notaPai.clientes[0] || null
+    : notaPai?.clientes && typeof notaPai.clientes === "object"
+      ? notaPai.clientes
+      : null;
+
+  const clienteDireto = Array.isArray(row.clientes)
+    ? row.clientes[0] || null
+    : row.clientes && typeof row.clientes === "object"
+      ? row.clientes
+      : null;
+
+  const clienteObj = clienteDaNota || clienteDireto;
+  const clienteId = notaPai?.cliente_id ?? row.cliente_id ?? null;
+  const clienteNome =
+    row.cliente_nome ||
+    clienteObj?.nome_completo ||
+    (clienteId ? `Cliente #${clienteId}` : "Sem cliente");
+
+  return {
+    ...row,
+    cliente_id: clienteId,
+    cliente_nome: clienteNome,
+    cliente_cpf_cnpj: row.cliente_cpf_cnpj || clienteObj?.cpf_cnpj || null,
+  };
+}
+
 export const saidasNotasService = {
   routes: SAIDAS_NOTAS_ROUTES,
 
   async listar() {
     const dados = await requisicao(SAIDAS_NOTAS_ENDPOINTS.base);
-    return dados?.items || [];
+    const items = Array.isArray(dados?.items) ? dados.items : [];
+    return items.map(normalizarItemSaida);
   },
 };

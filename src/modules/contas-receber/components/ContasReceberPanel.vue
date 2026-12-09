@@ -1,18 +1,19 @@
-<!-- src/modules/financeiro/contas-receber/components/ContasReceberPanel.vue -->
 <script setup>
 import { onMounted, watch } from "vue";
 import { useContasReceber } from "../composables/useContasReceber.js";
 
 const {
-  titulos,
+  titulosFiltrados,
   resumo,
   filtroStatus,
+  filtroBusca,
   carregando,
   salvando,
   baixandoId,
   erro,
   sucesso,
   novoTitulo,
+  obterNomeCliente,
   formatarMoeda,
   formatarData,
   voltarHome,
@@ -32,7 +33,7 @@ onMounted(() => {
 
 <template>
   <div style="padding: 24px; max-width: 1280px; margin: 0 auto; font-family: sans-serif;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px;">
       <div>
         <h1 style="margin: 0; font-size: 24px;">Contas a Receber</h1>
         <p style="margin: 4px 0 0; color: #555;">
@@ -40,7 +41,14 @@ onMounted(() => {
         </p>
       </div>
 
-      <div style="display: flex; gap: 8px; align-items: center;">
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+        <input
+          v-model="filtroBusca"
+          type="text"
+          placeholder="Filtrar por cliente, documento ou status..."
+          style="padding: 8px; min-width: 240px;"
+        />
+
         <select v-model="filtroStatus" style="padding: 8px;">
           <option value="TODOS">Todos os status</option>
           <option value="PENDENTE">Pendentes</option>
@@ -148,6 +156,7 @@ onMounted(() => {
         <thead>
           <tr style="border-bottom: 1px solid #ddd; text-align: left;">
             <th style="padding: 8px;">Documento</th>
+            <th style="padding: 8px;">Cliente</th>
             <th style="padding: 8px;">Parcela</th>
             <th style="padding: 8px;">Emissão</th>
             <th style="padding: 8px;">Vencimento</th>
@@ -158,14 +167,17 @@ onMounted(() => {
           </tr>
         </thead>
         <tbody>
-          <tr v-if="!titulos.length">
-            <td colspan="8" style="padding: 16px; text-align: center; color: #777;">
+          <tr v-if="!titulosFiltrados.length">
+            <td colspan="9" style="padding: 16px; text-align: center; color: #777;">
               Nenhum título encontrado para o filtro selecionado.
             </td>
           </tr>
-          <tr v-for="t in titulos" :key="t.id" style="border-bottom: 1px solid #f0f0f0;">
+          <tr v-for="t in titulosFiltrados" :key="t.id" style="border-bottom: 1px solid #f0f0f0;">
             <td style="padding: 8px; word-break: break-all;">
               {{ t.documento_referencia || `ID #${t.id}` }}
+            </td>
+            <td style="padding: 8px;">
+              {{ obterNomeCliente(t) }}
             </td>
             <td style="padding: 8px;">
               {{ t.numero_parcela || 1 }}/{{ t.total_parcelas || 1 }}

@@ -5,7 +5,7 @@ import { EMISSOR_NFE_ROUTES } from "@/modules/emissor-fiscal/services/emissorNfe
 import { CONTAS_RECEBER_ROUTES } from "@/modules/contas-receber/services/contasReceberService.js";
 import { SAIDAS_NOTAS_ROUTES } from "@/modules/notas-saidas/services/saidasNotasService.js";
 import { PLANO_CONTAS_CENTROS_CUSTO_ROUTES } from "@/modules/financeiro-contabil/services/planoContasCentrosCustoService.js";
-
+import { RELATORIOS_CONTAS_RECEBER_ROUTES } from "@/modules/relatorios-financeiros/services/relatorioContasReceberService.js";
 import LoginView from "../login/views/LoginView.vue";
 import HomeErpView from "../modules/views/HomeErpView.vue";
 
@@ -172,6 +172,15 @@ const router = createRouter({
       meta: {
         requiresAuth: true,
         titulo: "Plano de Contas e Centros de Custo",
+      },
+    },
+    {
+      path: RELATORIOS_CONTAS_RECEBER_ROUTES.contasReceber,
+      name: "relatorio-contas-a-receber",
+      component: HomeErpView,
+      meta: {
+        requiresAuth: true,
+        titulo: "Relatório de Contas a Receber",
       },
     },
   ],

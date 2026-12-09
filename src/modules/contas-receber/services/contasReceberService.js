@@ -1,4 +1,3 @@
-// src/modules/financeiro/contas-receber/services/contasReceberService.js
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:3001"
 ).replace(/\/+$/, "");
@@ -107,19 +106,47 @@ async function requisicao(caminho, opcoes = {}) {
   return dados;
 }
 
+function normalizarTitulo(item) {
+  if (!item) return item;
+  const clienteObj = Array.isArray(item.clientes)
+    ? item.clientes[0]
+    : item.clientes;
+
+  const clienteNome =
+    item.cliente_nome ||
+    clienteObj?.nome_completo ||
+    (item.cliente_id ? `Cliente #${item.cliente_id}` : "Sem cliente");
+
+  return {
+    ...item,
+    cliente_nome: clienteNome,
+    cliente_cpf_cnpj: item.cliente_cpf_cnpj || clienteObj?.cpf_cnpj || null,
+  };
+}
+
 export const contasReceberService = {
   routes: CONTAS_RECEBER_ROUTES,
   endpoints: CONTAS_RECEBER_ENDPOINTS,
 
-  async listar({ status = "TODOS" } = {}) {
+  async listar({ status = "TODOS", busca = "", cliente_nome = "" } = {}) {
     const params = new URLSearchParams();
     if (status && status !== "TODOS") {
       params.set("status", status);
     }
+    if (String(busca || "").trim()) {
+      params.set("busca", String(busca).trim());
+    }
+    if (String(cliente_nome || "").trim()) {
+      params.set("cliente_nome", String(cliente_nome).trim());
+    }
     const qs = params.toString() ? `?${params.toString()}` : "";
     const dados = await requisicao(`${CONTAS_RECEBER_ENDPOINTS.base}${qs}`);
+    const items = Array.isArray(dados?.items)
+      ? dados.items.map(normalizarTitulo)
+      : [];
+
     return {
-      items: dados?.items || [],
+      items,
       resumo: dados?.resumo || {
         total_original: 0,
         total_recebido: 0,
@@ -133,7 +160,7 @@ export const contasReceberService = {
       method: "POST",
       body: JSON.stringify(payload),
     });
-    return dados?.item;
+    return normalizarTitulo(dados?.item);
   },
 
   async baixar(id, payload = {}) {
@@ -141,6 +168,6 @@ export const contasReceberService = {
       method: "PATCH",
       body: JSON.stringify(payload),
     });
-    return dados?.item;
+    return normalizarTitulo(dados?.item);
   },
 };

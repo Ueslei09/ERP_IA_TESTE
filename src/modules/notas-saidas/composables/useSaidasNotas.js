@@ -1,4 +1,3 @@
-// src/modules/comercial/saidas-notas/composables/useSaidasNotas.js
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import {
@@ -17,6 +16,25 @@ function extrairNotaPai(row) {
   return null;
 }
 
+export function obterNomeClienteNota(row) {
+  if (!row || typeof row !== "object") return "Sem cliente";
+  if (row.cliente_nome) return row.cliente_nome;
+
+  const notaPai = extrairNotaPai(row);
+  const clienteDaNota = Array.isArray(notaPai?.clientes)
+    ? notaPai.clientes[0]
+    : notaPai?.clientes;
+  const clienteDireto = Array.isArray(row.clientes)
+    ? row.clientes[0]
+    : row.clientes;
+  const clienteObj = clienteDaNota || clienteDireto;
+
+  if (clienteObj?.nome_completo) return clienteObj.nome_completo;
+
+  const clienteId = notaPai?.cliente_id ?? row.cliente_id ?? null;
+  return clienteId ? `Cliente #${clienteId}` : "Sem cliente";
+}
+
 export function useSaidasNotas() {
   const router = useRouter();
 
@@ -31,6 +49,11 @@ export function useSaidasNotas() {
 
     return registrosSaida.value.filter((row) => {
       const notaPai = extrairNotaPai(row);
+      const clienteNome = obterNomeClienteNota(row).toLowerCase();
+      const clienteId = String(
+        notaPai?.cliente_id ?? row.cliente_id ?? ""
+      ).toLowerCase();
+      const cpfCnpj = String(row.cliente_cpf_cnpj ?? "").toLowerCase();
       const numero = String(
         notaPai?.numero_nota ?? row.numero_nota ?? row.nota_fiscal_saida_id ?? ""
       ).toLowerCase();
@@ -42,6 +65,9 @@ export function useSaidasNotas() {
       const status = String(notaPai?.status ?? row.status ?? "").toLowerCase();
 
       return (
+        clienteNome.includes(termo) ||
+        clienteId.includes(termo) ||
+        cpfCnpj.includes(termo) ||
         numero.includes(termo) ||
         descricao.includes(termo) ||
         codigo.includes(termo) ||
@@ -108,6 +134,7 @@ export function useSaidasNotas() {
     totalGeral,
     carregando,
     erro,
+    obterNomeCliente: obterNomeClienteNota,
     formatarMoeda,
     formatarData,
     voltarHome,

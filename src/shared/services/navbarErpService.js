@@ -3,6 +3,7 @@ import { EMISSOR_NFE_ROUTES } from "@/modules/emissor-fiscal/services/emissorNfe
 import { CONTAS_RECEBER_ROUTES } from "@/modules/contas-receber/services/contasReceberService.js";
 import { SAIDAS_NOTAS_ROUTES } from "@/modules/notas-saidas/services/saidasNotasService.js";
 import { PLANO_CONTAS_CENTROS_CUSTO_ROUTES } from "@/modules/financeiro-contabil/services/planoContasCentrosCustoService.js";
+import { RELATORIOS_CONTAS_RECEBER_ROUTES } from "@/modules/relatorios-financeiros/services/relatorioContasReceberService.js";
 
 export const navbarErpConfig = {
   brand: {
@@ -116,6 +117,21 @@ export const navbarErpConfig = {
             },
           ],
         },
+        {
+          id: "relatorios-financeiros",
+          title: "Relatórios Financeiros",
+          icon: "bi-clipboard-data",
+          routines: [
+            {
+              id: "relatorio-contas-a-receber",
+              label: "Relatório Contas a Receber",
+              name: "relatorio-contas-a-receber",
+              to: RELATORIOS_CONTAS_RECEBER_ROUTES.contasReceber,
+              path: RELATORIOS_CONTAS_RECEBER_ROUTES.contasReceber,
+              icon: "bi-graph-up-arrow",
+            },
+          ],
+        },
       ],
     },
     {
@@ -162,6 +178,14 @@ export const navbarErpConfig = {
           title: "Indicadores e Extratos",
           icon: "bi-graph-up",
           routines: [
+            {
+              id: "relatorio-contas-a-receber-geral",
+              label: "Relatório Contas a Receber",
+              name: "relatorio-contas-a-receber",
+              to: RELATORIOS_CONTAS_RECEBER_ROUTES.contasReceber,
+              path: RELATORIOS_CONTAS_RECEBER_ROUTES.contasReceber,
+              icon: "bi-graph-up-arrow",
+            },
             { label: "Comissões", to: "/relatorios/comissoes", icon: "bi-percent" },
             { label: "Vendas", to: "/relatorios/vendas", icon: "bi-currency-dollar" },
           ],

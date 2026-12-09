@@ -1,5 +1,4 @@
-// src/modules/financeiro/contas-receber/composables/useContasReceber.js
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import {
   CONTAS_RECEBER_ROUTES,
@@ -17,6 +16,7 @@ export function useContasReceber() {
   });
 
   const filtroStatus = ref("TODOS");
+  const filtroBusca = ref("");
   const carregando = ref(false);
   const salvando = ref(false);
   const baixandoId = ref(null);
@@ -24,12 +24,41 @@ export function useContasReceber() {
   const sucesso = ref("");
 
   const novoTitulo = ref({
+    cliente_id: "",
     documento_referencia: "",
     valor_original: "",
     data_vencimento: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
       .toISOString()
       .slice(0, 10),
     total_parcelas: 1,
+  });
+
+  function obterNomeCliente(item) {
+    if (!item) return "Sem cliente";
+    if (item.cliente_nome) return item.cliente_nome;
+    const obj = Array.isArray(item.clientes) ? item.clientes[0] : item.clientes;
+    if (obj?.nome_completo) return obj.nome_completo;
+    return item.cliente_id ? `Cliente #${item.cliente_id}` : "Sem cliente";
+  }
+
+  const titulosFiltrados = computed(() => {
+    const termo = String(filtroBusca.value || "").trim().toLowerCase();
+    if (!termo) return titulos.value;
+
+    return titulos.value.filter((t) => {
+      const nome = obterNomeCliente(t);
+      const texto = [
+        t.id,
+        nome,
+        t.cliente_id,
+        t.documento_referencia,
+        t.status,
+      ]
+        .filter((v) => v !== null && v !== undefined)
+        .join(" ")
+        .toLowerCase();
+      return texto.includes(termo);
+    });
   });
 
   function formatarMoeda(valor) {
@@ -80,6 +109,7 @@ export function useContasReceber() {
     salvando.value = true;
     try {
       await contasReceberService.criar({
+        cliente_id: novoTitulo.value.cliente_id || null,
         documento_referencia: novoTitulo.value.documento_referencia.trim() || null,
         valor_original: valor,
         data_vencimento: novoTitulo.value.data_vencimento,
@@ -87,6 +117,7 @@ export function useContasReceber() {
       });
 
       sucesso.value = "Título a receber lançado com sucesso.";
+      novoTitulo.value.cliente_id = "";
       novoTitulo.value.documento_referencia = "";
       novoTitulo.value.valor_original = "";
       novoTitulo.value.total_parcelas = 1;
@@ -123,14 +154,17 @@ export function useContasReceber() {
 
   return {
     titulos,
+    titulosFiltrados,
     resumo,
     filtroStatus,
+    filtroBusca,
     carregando,
     salvando,
     baixandoId,
     erro,
     sucesso,
     novoTitulo,
+    obterNomeCliente,
     formatarMoeda,
     formatarData,
     voltarHome,

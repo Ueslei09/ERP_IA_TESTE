@@ -1,4 +1,3 @@
-<!-- src/modules/comercial/saidas-notas/components/SaidasNotasPanel.vue -->
 <script setup>
 import { onMounted } from "vue";
 import { useSaidasNotas } from "../composables/useSaidasNotas.js";
@@ -9,6 +8,7 @@ const {
   totalGeral,
   carregando,
   erro,
+  obterNomeCliente,
   formatarMoeda,
   formatarData,
   voltarHome,
@@ -59,8 +59,8 @@ onMounted(carregarSaidas);
       <input
         v-model="filtroTexto"
         type="text"
-        placeholder="Filtrar por nº da nota, produto, CFOP ou status..."
-        style="flex: 1; max-width: 420px; padding: 8px;"
+        placeholder="Filtrar por cliente, nº da nota, produto, CFOP ou status..."
+        style="flex: 1; max-width: 440px; padding: 8px;"
       />
       <div style="font-size: 14px;">
         Total listado: <strong>{{ formatarMoeda(totalGeral) }}</strong>
@@ -72,6 +72,7 @@ onMounted(carregarSaidas);
         <thead>
           <tr style="border-bottom: 1px solid #ddd; text-align: left;">
             <th style="padding: 8px;">Nº Nota</th>
+            <th style="padding: 8px;">Cliente</th>
             <th style="padding: 8px;">Emissão</th>
             <th style="padding: 8px;">Item</th>
             <th style="padding: 8px;">Descrição</th>
@@ -84,12 +85,12 @@ onMounted(carregarSaidas);
         </thead>
         <tbody>
           <tr v-if="carregando">
-            <td colspan="9" style="padding: 16px; text-align: center; color: #777;">
+            <td colspan="10" style="padding: 16px; text-align: center; color: #777;">
               Carregando notas de saída...
             </td>
           </tr>
           <tr v-else-if="!registrosFiltrados.length">
-            <td colspan="9" style="padding: 16px; text-align: center; color: #777;">
+            <td colspan="10" style="padding: 16px; text-align: center; color: #777;">
               Nenhuma nota de saída encontrada. Emita uma nota na rotina de emissão para registrar aqui.
             </td>
           </tr>
@@ -104,6 +105,9 @@ onMounted(carregarSaidas);
                 row.numero_nota ??
                 (row.nota_fiscal_saida_id ? `#${row.nota_fiscal_saida_id}` : "-")
               }}
+            </td>
+            <td style="padding: 8px;">
+              {{ obterNomeCliente(row) }}
             </td>
             <td style="padding: 8px;">
               {{ formatarData(notaPai(row)?.data_emissao ?? row.data_emissao ?? row.criado_em) }}
