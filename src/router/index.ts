@@ -6,6 +6,7 @@ import { CONTAS_RECEBER_ROUTES } from "@/modules/contas-receber/services/contasR
 import { SAIDAS_NOTAS_ROUTES } from "@/modules/notas-saidas/services/saidasNotasService.js";
 import { PLANO_CONTAS_CENTROS_CUSTO_ROUTES } from "@/modules/financeiro-contabil/services/planoContasCentrosCustoService.js";
 import { RELATORIOS_CONTAS_RECEBER_ROUTES } from "@/modules/relatorios-financeiros/services/relatorioContasReceberService.js";
+import { NOTIFICACOES_COBRANCA_ROUTES } from "@/modules/notificacoes-cobranca/services/notificacoesCobrancaService.js";
 import LoginView from "../login/views/LoginView.vue";
 import HomeErpView from "../modules/views/HomeErpView.vue";
 
@@ -181,6 +182,15 @@ const router = createRouter({
       meta: {
         requiresAuth: true,
         titulo: "Relatório de Contas a Receber",
+      },
+    },
+    {
+      path: NOTIFICACOES_COBRANCA_ROUTES.notificacoesCobranca,
+      name: "notificacoes-cobranca",
+      component: HomeErpView,
+      meta: {
+        requiresAuth: true,
+        titulo: "Notificações de Cobrança",
       },
     },
   ],

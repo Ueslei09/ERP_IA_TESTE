@@ -4,6 +4,7 @@ import { CONTAS_RECEBER_ROUTES } from "@/modules/contas-receber/services/contasR
 import { SAIDAS_NOTAS_ROUTES } from "@/modules/notas-saidas/services/saidasNotasService.js";
 import { PLANO_CONTAS_CENTROS_CUSTO_ROUTES } from "@/modules/financeiro-contabil/services/planoContasCentrosCustoService.js";
 import { RELATORIOS_CONTAS_RECEBER_ROUTES } from "@/modules/relatorios-financeiros/services/relatorioContasReceberService.js";
+import { NOTIFICACOES_COBRANCA_ROUTES } from "@/modules/notificacoes-cobranca/services/notificacoesCobrancaService.js";
 
 export const navbarErpConfig = {
   brand: {
@@ -106,6 +107,14 @@ export const navbarErpConfig = {
               to: CONTAS_RECEBER_ROUTES.contasReceber,
               path: CONTAS_RECEBER_ROUTES.contasReceber,
               icon: "bi-arrow-down-left-circle",
+            },
+            {
+              id: "notificacoes-cobranca",
+              label: "Notificações de Cobrança",
+              name: "notificacoes-cobranca",
+              to: NOTIFICACOES_COBRANCA_ROUTES.notificacoesCobranca,
+              path: NOTIFICACOES_COBRANCA_ROUTES.notificacoesCobranca,
+              icon: "bi-bell",
             },
             {
               id: "plano-contas-centros-custo",
