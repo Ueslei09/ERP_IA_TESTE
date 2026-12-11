@@ -13,6 +13,7 @@ const {
   carregando,
   salvando,
   enviandoEmail,
+  enviandoWhatsapp,
   disparandoAutomatico,
   erro,
   sucesso,
@@ -24,6 +25,7 @@ const {
   carregarDados,
   salvarNotificacao,
   enviarEmail,
+  enviarWhatsapp,
   dispararAutomatico,
   removerNotificacao,
 } = useNotificacoesCobranca();
@@ -265,8 +267,18 @@ onMounted(() => {
 
         <button
           type="button"
+          class="btn btn-outline-success btn-sm"
+          :disabled="enviandoWhatsapp || enviandoEmail || salvando"
+          @click="enviarWhatsapp()"
+        >
+          <i class="bi bi-whatsapp me-1"></i>
+          {{ enviandoWhatsapp ? "Enviando WhatsApp..." : "Enviar WhatsApp" }}
+        </button>
+
+        <button
+          type="button"
           class="btn btn-outline-primary btn-sm"
-          :disabled="enviandoEmail || salvando"
+          :disabled="enviandoEmail || enviandoWhatsapp || salvando"
           @click="enviarEmail()"
         >
           <i class="bi bi-send me-1"></i>
@@ -276,7 +288,7 @@ onMounted(() => {
         <button
           type="submit"
           class="btn btn-success btn-sm"
-          :disabled="salvando || enviandoEmail"
+          :disabled="salvando || enviandoEmail || enviandoWhatsapp"
         >
           <i class="bi bi-check-lg me-1"></i>
           {{ salvando ? "Salvando..." : "Salvar Notificação" }}
@@ -336,6 +348,15 @@ onMounted(() => {
                   {{ item.mensagem_cobranca }}
                 </td>
                 <td class="text-end text-nowrap">
+                  <button
+                    type="button"
+                    class="btn btn-outline-success btn-sm me-1"
+                    title="Enviar WhatsApp de cobrança"
+                    :disabled="enviandoWhatsapp || !item.whatsapp_numero"
+                    @click="enviarWhatsapp(item)"
+                  >
+                    <i class="bi bi-whatsapp"></i>
+                  </button>
                   <button
                     type="button"
                     class="btn btn-outline-primary btn-sm me-1"

@@ -18,6 +18,7 @@ export function useNotificacoesCobranca() {
   const carregando = ref(false);
   const salvando = ref(false);
   const enviandoEmail = ref(false);
+  const enviandoWhatsapp = ref(false);
   const disparandoAutomatico = ref(false);
   const erro = ref("");
   const sucesso = ref("");
@@ -70,7 +71,6 @@ export function useNotificacoesCobranca() {
     );
     if (!selecionado) return;
 
-    // Preenche automaticamente telefone e e-mail do cliente selecionado (ou limpa se não tiver)
     form.value.whatsapp_numero = selecionado.telefone || "";
     form.value.email_notificacao = selecionado.email || "";
   }
@@ -194,8 +194,10 @@ export function useNotificacoesCobranca() {
 
     enviandoEmail.value = true;
     try {
-      const envios = await notificacoesCobrancaService.enviarEmailCobranca({
+      const payload = {
         cliente_id: Number(clienteId),
+        enviar_email: true,
+        enviar_whatsapp: false,
         email_notificacao: String(emailDestino).trim(),
         assunto_email:
           item?.assunto_email ??
@@ -203,9 +205,13 @@ export function useNotificacoesCobranca() {
           "Aviso de Cobrança - {documento}",
         mensagem_cobranca:
           item?.mensagem_cobranca ?? form.value.mensagem_cobranca,
-      });
+      };
 
-      const primeiro = envios?.[0];
+      const envios = notificacoesCobrancaService.enviarEmailCobranca
+        ? await notificacoesCobrancaService.enviarEmailCobranca(payload)
+        : await notificacoesCobrancaService.enviarTeste(payload);
+
+      const primeiro = Array.isArray(envios) ? envios[0] : envios;
       if (primeiro?.status_envio === "ERRO") {
         erro.value =
           primeiro?.erro_detalhe || "Falha ao enviar e-mail de cobrança.";
@@ -218,6 +224,54 @@ export function useNotificacoesCobranca() {
       erro.value = err?.message || "Erro ao enviar e-mail de cobrança.";
     } finally {
       enviandoEmail.value = false;
+    }
+  }
+
+  async function enviarWhatsapp(item = null) {
+    erro.value = "";
+    sucesso.value = "";
+
+    const clienteId = item?.cliente_id ?? form.value.cliente_id;
+    if (!clienteId) {
+      erro.value =
+        "Selecione um cliente antes de enviar o WhatsApp de cobrança.";
+      return;
+    }
+
+    const whatsappDestino = item?.whatsapp_numero ?? form.value.whatsapp_numero;
+    if (!String(whatsappDestino || "").trim()) {
+      erro.value = "Informe um número de WhatsApp válido antes de enviar.";
+      return;
+    }
+
+    enviandoWhatsapp.value = true;
+    try {
+      const payload = {
+        cliente_id: Number(clienteId),
+        enviar_whatsapp: true,
+        enviar_email: false,
+        whatsapp_numero: String(whatsappDestino).trim(),
+        mensagem_cobranca:
+          item?.mensagem_cobranca ?? form.value.mensagem_cobranca,
+      };
+
+      const envios = notificacoesCobrancaService.enviarWhatsappCobranca
+        ? await notificacoesCobrancaService.enviarWhatsappCobranca(payload)
+        : await notificacoesCobrancaService.enviarTeste(payload);
+
+      const primeiro = Array.isArray(envios) ? envios[0] : envios;
+      if (primeiro?.status_envio === "ERRO") {
+        erro.value =
+          primeiro?.erro_detalhe || "Falha ao enviar WhatsApp de cobrança.";
+      } else {
+        const statusLabel = primeiro?.status_envio || "ENVIADO";
+        sucesso.value = `WhatsApp de cobrança enviado para ${whatsappDestino} (${statusLabel}).`;
+      }
+      await carregarDados();
+    } catch (err) {
+      erro.value = err?.message || "Erro ao enviar WhatsApp de cobrança.";
+    } finally {
+      enviandoWhatsapp.value = false;
     }
   }
 
@@ -262,6 +316,7 @@ export function useNotificacoesCobranca() {
     carregando,
     salvando,
     enviandoEmail,
+    enviandoWhatsapp,
     disparandoAutomatico,
     erro,
     sucesso,
@@ -273,6 +328,7 @@ export function useNotificacoesCobranca() {
     carregarDados,
     salvarNotificacao,
     enviarEmail,
+    enviarWhatsapp,
     dispararAutomatico,
     removerNotificacao,
   };

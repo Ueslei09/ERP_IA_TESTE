@@ -157,6 +157,18 @@ export const notificacoesCobrancaService = {
     return dados?.envios || [];
   },
 
+  async enviarWhatsappCobranca(payload = {}) {
+    const dados = await requisicao(NOTIFICACOES_COBRANCA_ENDPOINTS.enviarTeste, {
+      method: "POST",
+      body: JSON.stringify({
+        ...payload,
+        enviar_whatsapp: true,
+        enviar_email: false,
+      }),
+    });
+    return dados?.envios || [];
+  },
+
   async dispararAutomatico() {
     return requisicao(NOTIFICACOES_COBRANCA_ENDPOINTS.dispararAutomatico, {
       method: "POST",
@@ -169,3 +181,4 @@ export const notificacoesCobrancaService = {
     });
   },
 };
+
