@@ -77,7 +77,11 @@ export const navbarErpConfig = {
           title: "Estoque",
           icon: "bi-box-seam",
           routines: [
-            { label: "Cadastro de Produtos", to: "/estoque/produtos", icon: "bi-upc-scan" },
+            {
+                    label: "Cadastro de Produtos",
+                      to: "/cadastro-produtos",
+                       icon: "bi-box-seam-fill",
+            },
             { label: "Saldos e Almoxarifado", to: "/estoque/saldos", icon: "bi-boxes" },
             { label: "Movimentações", to: "/estoque/movimentacoes", icon: "bi-arrow-left-right" },
             { label: "Inventário", to: "/estoque/inventario", icon: "bi-clipboard-check" },

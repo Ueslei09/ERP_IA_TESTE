@@ -117,14 +117,55 @@
 
       <div class="card-footer bg-white p-3 agente-ia-footer">
         <form class="d-flex gap-2 agente-ia-form" @submit.prevent="enviarPergunta">
-          <input
-            v-model="entrada"
-            type="text"
-            class="form-control"
-            placeholder="Escreva sua solicitação para o Agente de IA..."
-            :disabled="enviando"
-          />
-          <button type="submit" class="btn btn-primary px-4 flex-shrink-0" :disabled="enviando || !entrada.trim()">
+          <div class="flex-grow-1 position-relative">
+            <input
+              ref="inputEntradaRef"
+              v-model="entrada"
+              type="text"
+              class="form-control"
+              placeholder="Escreva sua solicitação para o Agente de IA..."
+              :disabled="enviando"
+              @keydown.tab="aoPressionarTab"
+            />
+
+            <div
+              v-if="sugestaoAutocomplete && !enviando"
+              class="mt-2 small text-muted d-flex flex-wrap align-items-center gap-2 autocomplete-sugestao-box"
+            >
+              <button
+                type="button"
+                class="btn btn-link btn-sm p-0 text-decoration-none text-start autocomplete-sugestao-btn"
+                title="Clique ou pressione Tab para completar"
+                @click="aplicarSugestao(sugestaoAutocomplete)"
+              >
+                <i class="bi bi-magic me-1 text-primary"></i>
+                <span>Completar:</span>
+                <strong class="text-dark ms-1">{{ sugestaoAutocomplete }}</strong>
+              </button>
+              <span class="badge bg-light text-secondary border">Tab ou clique</span>
+            </div>
+
+            <div
+              v-if="sugestoesAutocomplete.length > 1 && !enviando"
+              class="d-flex flex-wrap gap-1 mt-2"
+            >
+              <button
+                v-for="(item, idx) in sugestoesAutocomplete.slice(1)"
+                :key="`${item.intencao}-${idx}`"
+                type="button"
+                class="btn btn-outline-secondary btn-sm py-0 px-2 small"
+                @click="aplicarSugestao(item.texto_sugerido)"
+              >
+                {{ item.texto_sugerido }}
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            class="btn btn-primary px-4 flex-shrink-0"
+            :disabled="enviando || !entrada.trim()"
+          >
             <i class="bi bi-send-fill me-1"></i>
             Enviar
           </button>
@@ -150,11 +191,29 @@ const {
   entrada,
   erro,
   mensagens,
+  sugestaoAutocomplete,
+  sugestoesAutocomplete,
   limparConversa,
   enviarPergunta,
+  aceitarSugestaoAutocomplete,
 } = useAgenteIa();
 
 const listaMensagensRef = ref(null);
+const inputEntradaRef = ref(null);
+
+async function aplicarSugestao(textoSugerido) {
+  const alvo = String(textoSugerido || sugestaoAutocomplete.value || "").trim();
+  if (!alvo) return;
+  aceitarSugestaoAutocomplete(alvo);
+  await nextTick();
+  inputEntradaRef.value?.focus();
+}
+
+async function aoPressionarTab(event) {
+  if (!sugestaoAutocomplete.value) return;
+  event.preventDefault();
+  await aplicarSugestao(sugestaoAutocomplete.value);
+}
 
 async function rolarParaFim() {
   await nextTick();
@@ -174,6 +233,10 @@ watch(
 </script>
 
 <style scoped>
+.agente-ia-view {
+  padding-bottom: 96px !important;
+}
+
 .agente-ia-footer {
   padding-right: 88px !important;
 }
@@ -182,7 +245,17 @@ watch(
   margin-bottom: 0 !important;
 }
 
+.autocomplete-sugestao-btn {
+  color: inherit;
+  max-width: 100%;
+  white-space: normal;
+}
+
 @media (max-width: 768px) {
+  .agente-ia-view {
+    padding-bottom: 92px !important;
+  }
+
   .agente-ia-footer {
     padding-right: 76px !important;
   }

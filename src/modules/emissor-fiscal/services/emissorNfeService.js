@@ -11,6 +11,7 @@ export const EMISSOR_NFE_ENDPOINTS = {
   listarNotas: "/api/v1/fiscal/nfe",
   emitirNfe: "/api/v1/fiscal/nfe/emitir",
   buscarClientes: "/api/v1/fiscal/nfe/clientes",
+  listarProdutos: "/api/v1/fiscal/nfe/produtos",
 };
 
 function obterTokenSessao() {
@@ -110,6 +111,20 @@ async function requisicao(caminho, opcoes = {}) {
 export const emissorNfeService = {
   routes: EMISSOR_NFE_ROUTES,
   endpoints: EMISSOR_NFE_ENDPOINTS,
+
+  async listarProdutos(termo = "") {
+    const params = new URLSearchParams();
+    if (String(termo || "").trim()) {
+      params.set("q", String(termo).trim());
+    }
+    const qs = params.toString();
+    const caminho = qs
+      ? `${EMISSOR_NFE_ENDPOINTS.listarProdutos}?${qs}`
+      : EMISSOR_NFE_ENDPOINTS.listarProdutos;
+
+    const dados = await requisicao(caminho);
+    return dados?.items || dados?.produtos || [];
+  },
 
   async buscarClientes(termo = "") {
     const params = new URLSearchParams();

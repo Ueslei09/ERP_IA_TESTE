@@ -130,16 +130,38 @@
 
         <div class="card-footer bg-white border-top p-2">
           <form class="d-flex gap-2" @submit.prevent="enviarPergunta">
-            <input
-              v-model="entrada"
-              type="text"
-              class="form-control form-control-sm"
-              placeholder="Digite sua pergunta..."
-              :disabled="enviando"
-            />
+            <div class="flex-grow-1">
+              <input
+                ref="inputWidgetRef"
+                v-model="entrada"
+                type="text"
+                class="form-control form-control-sm"
+                placeholder="Digite sua pergunta..."
+                :disabled="enviando"
+                @keydown.tab="aoPressionarTabWidget"
+              />
+
+              <div
+                v-if="sugestaoAutocomplete && !enviando"
+                class="mt-1 text-muted d-flex flex-wrap align-items-center gap-1"
+                style="font-size: 0.72rem;"
+              >
+                <button
+                  type="button"
+                  class="btn btn-link btn-sm p-0 text-decoration-none text-start agente-ia-sugestao-btn"
+                  title="Clique ou pressione Tab para completar"
+                  @click="aplicarSugestaoWidget(sugestaoAutocomplete)"
+                >
+                  <i class="bi bi-magic me-1 text-primary"></i>
+                  <span>Completar:</span>
+                  <strong class="text-dark ms-1">{{ sugestaoAutocomplete }}</strong>
+                </button>
+              </div>
+            </div>
+
             <button
               type="submit"
-              class="btn btn-primary btn-sm px-3"
+              class="btn btn-primary btn-sm px-3 align-self-start"
               :disabled="enviando || !entrada.trim()"
               aria-label="Enviar"
             >
@@ -220,15 +242,32 @@ const {
   entrada,
   erro,
   mensagens,
+  sugestaoAutocomplete,
   alternarPainel,
   abrirRotaCompletaAgente,
   limparConversa,
   enviarPergunta,
+  aceitarSugestaoAutocomplete,
 } = useAgenteIa();
 
 const videoRef = ref(null);
 const videoPronto = ref(false);
 const listaMensagensWidgetRef = ref(null);
+const inputWidgetRef = ref(null);
+
+async function aplicarSugestaoWidget(textoSugerido) {
+  const alvo = String(textoSugerido || sugestaoAutocomplete.value || "").trim();
+  if (!alvo) return;
+  aceitarSugestaoAutocomplete(alvo);
+  await nextTick();
+  inputWidgetRef.value?.focus();
+}
+
+async function aoPressionarTabWidget(event) {
+  if (!sugestaoAutocomplete.value) return;
+  event.preventDefault();
+  await aplicarSugestaoWidget(sugestaoAutocomplete.value);
+}
 
 const srcVideoCodificado = computed(() => {
   const raw = String(configMidia.value?.src || "");
@@ -385,7 +424,13 @@ onMounted(() => {
   margin-bottom: 0 !important;
 }
 
-/* Transição de entrada do ícone da IA */
+.agente-ia-sugestao-btn {
+  color: inherit;
+  font-size: 0.72rem;
+  max-width: 100%;
+  white-space: normal;
+}
+
 .agente-ia-entrada-enter-active,
 .agente-ia-entrada-leave-active {
   transition: opacity 0.28s ease, transform 0.28s ease;
@@ -397,7 +442,6 @@ onMounted(() => {
   transform: translateY(12px) scale(0.9);
 }
 
-/* Transição do painel */
 .agente-ia-painel-anim-enter-active,
 .agente-ia-painel-anim-leave-active {
   transition: opacity 0.2s ease, transform 0.2s ease;

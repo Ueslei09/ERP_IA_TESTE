@@ -5,6 +5,7 @@ import {
   obterPermissaoLocalIa,
   consultarSessaoIaAtivaBackend,
   enviarMensagemAgenteIa,
+  autocompletarIntencaoAgenteIa,
 } from "../services/agenteIaService.js";
 
 const STORAGE_CHAT_KEY = "agente_ia_mensagens_v1";
@@ -13,6 +14,13 @@ const STORE_GLOBAL_KEY = "__AGENTE_IA_STORE_V1__";
 const EVENTO_MSG_KEY = "agente-ia-mensagens-sync";
 const EVENTO_SESSAO_KEY = "agente-ia-session-updated";
 const EVENTO_SESSAO_LEGADO_KEY = "erp-session-updated";
+
+const CHAVES_USUARIO_PERFIL = [
+  "agente_ia_user",
+  "erp_ia_user",
+  "erp_user",
+  "user",
+];
 
 const MENSAGEM_INICIAL = [
   {
@@ -26,8 +34,8 @@ function carregarMensagensSalvas() {
   if (typeof window === "undefined") return [...MENSAGEM_INICIAL];
   try {
     const bruto =
-      sessionStorage.getItem(STORAGE_CHAT_KEY) ||
-      sessionStorage.getItem(LEGACY_STORAGE_CHAT_KEY);
+      window.sessionStorage?.getItem(STORAGE_CHAT_KEY) ||
+      window.sessionStorage?.getItem(LEGACY_STORAGE_CHAT_KEY);
     if (!bruto) return [...MENSAGEM_INICIAL];
     const parsed = JSON.parse(bruto);
     return Array.isArray(parsed) && parsed.length > 0
@@ -42,12 +50,42 @@ function salvarMensagens(lista) {
   if (typeof window === "undefined") return;
   try {
     const serializado = JSON.stringify(lista);
-    sessionStorage.setItem(STORAGE_CHAT_KEY, serializado);
-    sessionStorage.setItem(LEGACY_STORAGE_CHAT_KEY, serializado);
+    window.sessionStorage?.setItem(STORAGE_CHAT_KEY, serializado);
+    window.sessionStorage?.setItem(LEGACY_STORAGE_CHAT_KEY, serializado);
     window.dispatchEvent(new CustomEvent(EVENTO_MSG_KEY));
   } catch {
-    // ignora erro de quota
+    // ignora erro de quota ou storage indisponível
   }
+}
+
+function resolverPerfilAutocomplete(configCliente = {}) {
+  if (configCliente?.perfil && String(configCliente.perfil).trim()) {
+    return String(configCliente.perfil).trim();
+  }
+  if (typeof window === "undefined") return "usuario_erp";
+
+  for (const chave of CHAVES_USUARIO_PERFIL) {
+    const bruto =
+      window.localStorage?.getItem(chave) ||
+      window.sessionStorage?.getItem(chave);
+    if (!bruto) continue;
+    try {
+      const obj = JSON.parse(bruto);
+      const perfil =
+        obj?.perfil ||
+        obj?.role ||
+        obj?.cargo ||
+        obj?.departamento?.perfil ||
+        "";
+      if (typeof perfil === "string" && perfil.trim()) {
+        return perfil.trim();
+      }
+    } catch {
+      // ignora JSON inválido
+    }
+  }
+
+  return "usuario_erp";
 }
 
 function obterHostGlobal() {
@@ -102,8 +140,15 @@ export function useAgenteIa(opcoes = {}) {
   const entrada = ref("");
   const videoLiberado = ref(false);
 
+  const sugestaoAutocomplete = ref("");
+  const complementoAutocomplete = ref("");
+  const sugestoesAutocomplete = ref([]);
+
   let sincronizandoPromise = null;
   let timerVideo = null;
+  let timerAutocomplete = null;
+  let abortAutocomplete = null;
+  let seqAutocomplete = 0;
 
   const rotaAgenteNormalizada = computed(() => {
     const bruta = String(configMidia.value?.rotaAgente || "/agente-ia").trim();
@@ -131,9 +176,46 @@ export function useAgenteIa(opcoes = {}) {
     }
   }
 
+  function limparTimerAutocomplete() {
+    if (timerAutocomplete) {
+      clearTimeout(timerAutocomplete);
+      timerAutocomplete = null;
+    }
+  }
+
+  function abortarAutocompleteEmAndamento() {
+    if (abortAutocomplete) {
+      try {
+        abortAutocomplete.abort();
+      } catch {
+        // ignora erro ao abortar
+      }
+      abortAutocomplete = null;
+    }
+  }
+
+  function limparAutocomplete() {
+    seqAutocomplete += 1;
+    limparTimerAutocomplete();
+    abortarAutocompleteEmAndamento();
+    sugestaoAutocomplete.value = "";
+    complementoAutocomplete.value = "";
+    sugestoesAutocomplete.value = [];
+  }
+
+  function aceitarSugestaoAutocomplete(textoSugerido) {
+    const alvo = String(
+      textoSugerido || sugestaoAutocomplete.value || ""
+    ).trim();
+    if (!alvo) return;
+    limparAutocomplete();
+    entrada.value = alvo;
+  }
+
   function limparConversa() {
     mensagens.value = [...MENSAGEM_INICIAL];
     erro.value = "";
+    limparAutocomplete();
     salvarMensagens(mensagens.value);
   }
 
@@ -183,11 +265,15 @@ export function useAgenteIa(opcoes = {}) {
     if (!podeExibirIcone.value) return;
     painelAberto.value = !painelAberto.value;
     erro.value = "";
+    if (!painelAberto.value) {
+      limparAutocomplete();
+    }
   }
 
   async function abrirRotaCompletaAgente() {
     salvarMensagens(mensagens.value);
     painelAberto.value = false;
+    limparAutocomplete();
     await router.push(rotaAgenteNormalizada.value);
   }
 
@@ -196,6 +282,7 @@ export function useAgenteIa(opcoes = {}) {
     if (!texto || enviando.value) return;
 
     erro.value = "";
+    limparAutocomplete();
     mensagens.value.push({
       id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       autor: "usuario",
@@ -232,6 +319,58 @@ export function useAgenteIa(opcoes = {}) {
     }
   }
 
+  watch(entrada, (novoTexto) => {
+    limparTimerAutocomplete();
+    abortarAutocompleteEmAndamento();
+
+    const termo = String(novoTexto || "").trim();
+
+    if (
+      enviando.value ||
+      termo.length < 2 ||
+      typeof autocompletarIntencaoAgenteIa !== "function"
+    ) {
+      sugestaoAutocomplete.value = "";
+      complementoAutocomplete.value = "";
+      sugestoesAutocomplete.value = [];
+      return;
+    }
+
+    const requisicaoAtual = ++seqAutocomplete;
+    const controller =
+      typeof AbortController !== "undefined" ? new AbortController() : null;
+    abortAutocomplete = controller;
+
+    timerAutocomplete = setTimeout(async () => {
+      try {
+        const data = await autocompletarIntencaoAgenteIa({
+          query: novoTexto,
+          perfil: resolverPerfilAutocomplete(configCliente),
+          limite: configCliente.limiteAutocomplete || 4,
+          contextoRota: route.fullPath,
+          signal: controller?.signal,
+          config: configCliente,
+        });
+        if (requisicaoAtual !== seqAutocomplete) return;
+        sugestaoAutocomplete.value = data?.sugestao_principal || "";
+        complementoAutocomplete.value = data?.complemento_restante || "";
+        sugestoesAutocomplete.value = Array.isArray(data?.sugestoes)
+          ? data.sugestoes
+          : [];
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+        if (requisicaoAtual !== seqAutocomplete) return;
+        sugestaoAutocomplete.value = "";
+        complementoAutocomplete.value = "";
+        sugestoesAutocomplete.value = [];
+      } finally {
+        if (abortAutocomplete === controller) {
+          abortAutocomplete = null;
+        }
+      }
+    }, 180);
+  });
+
   const handleStorageSync = () =>
     sincronizarPermissao({ exibirPreloaderNaAtivacao: true });
 
@@ -262,6 +401,7 @@ export function useAgenteIa(opcoes = {}) {
     () => route.fullPath,
     (novoCaminho) => {
       handleMensagensSync();
+      limparAutocomplete();
       if (String(novoCaminho || "").startsWith(rotaAgenteNormalizada.value)) {
         painelAberto.value = false;
       }
@@ -280,6 +420,8 @@ export function useAgenteIa(opcoes = {}) {
 
   onUnmounted(() => {
     limparTimerVideo();
+    limparTimerAutocomplete();
+    abortarAutocompleteEmAndamento();
     window.removeEventListener("storage", handleStorageSync);
     window.removeEventListener(EVENTO_SESSAO_KEY, handleStorageSync);
     window.removeEventListener(EVENTO_SESSAO_LEGADO_KEY, handleStorageSync);
@@ -296,10 +438,15 @@ export function useAgenteIa(opcoes = {}) {
     entrada,
     erro,
     mensagens,
+    sugestaoAutocomplete,
+    complementoAutocomplete,
+    sugestoesAutocomplete,
     sincronizarPermissao,
     alternarPainel,
     abrirRotaCompletaAgente,
     limparConversa,
     enviarPergunta,
+    limparAutocomplete,
+    aceitarSugestaoAutocomplete,
   };
 }

@@ -68,6 +68,17 @@ export function useEmissorNfe() {
     router.push(EMISSOR_NFE_ROUTES.emissorNfe);
   }
 
+  async function buscarProdutosUnificados() {
+    if (typeof emissorNfeService.listarProdutos === "function") {
+      const listaEmissor = await emissorNfeService.listarProdutos();
+      if (Array.isArray(listaEmissor) && listaEmissor.length > 0) {
+        return listaEmissor;
+      }
+    }
+    const listaFiscais = await produtosFiscaisService.listarProdutos();
+    return Array.isArray(listaFiscais) ? listaFiscais : [];
+  }
+
   async function executarBuscaClientes(termo = "") {
     buscandoClientes.value = true;
     try {
@@ -111,7 +122,7 @@ export function useEmissorNfe() {
     try {
       const [listaProdutos, listaNotas, listaFormasPagamento] =
         await Promise.all([
-          produtosFiscaisService.listarProdutos(),
+          buscarProdutosUnificados(),
           emissorNfeService.listarNotas(),
           typeof emissorNfeService.listarFormasPagamento === "function"
             ? emissorNfeService.listarFormasPagamento().catch(() => [])
@@ -219,6 +230,8 @@ export function useEmissorNfe() {
       form.value.forma_pagamento_id = "";
       clienteSelecionado.value = null;
       clientesEncontrados.value = [];
+
+      produtos.value = await buscarProdutosUnificados();
     } catch (err) {
       erro.value = err?.message || "Erro ao emitir NF-e.";
     } finally {

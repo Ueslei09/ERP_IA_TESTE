@@ -8,9 +8,16 @@ const AGENTE_IA_API_PATH =
 const AGENTE_IA_SESSAO_PATH =
   import.meta.env.VITE_AGENTE_IA_SESSAO_PATH || "/api/auth/ia/sessao-ativa";
 
-const CHAVES_TOKEN_PADRAO = [
+const AGENTE_IA_AUTOCOMPLETE_PATH =
+  import.meta.env.VITE_AGENTE_IA_AUTOCOMPLETE_PATH ||
+  "/api/v1/erp/autocomplete";
+
+const CHAVES_TOKEN_IA_PADRAO = [
   "agente_ia_token",
   "erp_ia_token",
+];
+
+const CHAVES_TOKEN_ERP_PADRAO = [
   "erp_jwt_token",
   "auth_token",
   "token",
@@ -30,12 +37,19 @@ const CHAVES_SESSAO_PADRAO = [
   "ia_sessao",
 ];
 
+const CHAVES_LOGIN_PADRAO = [
+  "erp_login_result",
+  "auth_result",
+];
+
 function lerValorStorage(chaves = []) {
   if (typeof window === "undefined") return "";
   for (const chave of chaves) {
     if (!chave) continue;
-    const valor = localStorage.getItem(chave) || sessionStorage.getItem(chave);
-    if (valor) return valor;
+    const valor =
+      window.localStorage?.getItem(chave) ||
+      window.sessionStorage?.getItem(chave);
+    if (valor && String(valor).trim()) return String(valor).trim();
   }
   return "";
 }
@@ -50,11 +64,90 @@ function lerJsonStorage(chaves = []) {
   }
 }
 
+function extrairTokenIaDeObjeto(obj) {
+  if (!obj || typeof obj !== "object") return "";
+  const candidato =
+    obj.agente_ia_token ??
+    obj.erp_ia_token ??
+    obj.ia_token ??
+    obj.ia?.token ??
+    obj.ia?.access_token ??
+    obj.sessao_ia?.token ??
+    obj.sessao_ia?.access_token ??
+    "";
+  return typeof candidato === "string" ? candidato.trim() : "";
+}
+
+function extrairFlagAutorizacao(obj) {
+  if (!obj || typeof obj !== "object") return undefined;
+
+  const direta =
+    obj.habilitada ??
+    obj.ativo ??
+    obj.ativa ??
+    obj.autorizado ??
+    obj.autorizada ??
+    obj.permitido ??
+    obj.permitida ??
+    obj.permite_ia ??
+    obj.ia_habilitada ??
+    obj.pode_usar_ia ??
+    obj.usar_agente_ia;
+
+  if (typeof direta === "boolean") return direta;
+
+  if (obj.ia && typeof obj.ia === "object") {
+    const subIa =
+      obj.ia.habilitada ??
+      obj.ia.ativo ??
+      obj.ia.autorizado ??
+      obj.ia.permitido;
+    if (typeof subIa === "boolean") return subIa;
+  }
+
+  if (obj.departamento && typeof obj.departamento === "object") {
+    const subDept =
+      obj.departamento.permite_ia ??
+      obj.departamento.ia_habilitada ??
+      obj.departamento.pode_usar_ia ??
+      obj.departamento.permissao_ia ??
+      obj.departamento.usar_agente_ia;
+    if (typeof subDept === "boolean") return subDept;
+  }
+
+  return undefined;
+}
+
+export function obterTokenIaSessao(config = {}) {
+  const chavesExtras = Array.isArray(config.chavesTokenIa)
+    ? config.chavesTokenIa
+    : [];
+  const direto = lerValorStorage([...chavesExtras, ...CHAVES_TOKEN_IA_PADRAO]);
+  if (direto) return direto;
+
+  const chavesSessao = Array.isArray(config.chavesSessao)
+    ? [...config.chavesSessao, ...CHAVES_SESSAO_PADRAO]
+    : CHAVES_SESSAO_PADRAO;
+  const sessaoJson = lerJsonStorage(chavesSessao);
+  const tokenSessao = extrairTokenIaDeObjeto(sessaoJson);
+  if (tokenSessao) return tokenSessao;
+
+  const chavesLogin = Array.isArray(config.chavesLogin)
+    ? [...config.chavesLogin, ...CHAVES_LOGIN_PADRAO]
+    : CHAVES_LOGIN_PADRAO;
+  const loginJson = lerJsonStorage(chavesLogin);
+  return extrairTokenIaDeObjeto(loginJson);
+}
+
 export function obterTokenSessao(config = {}) {
   const chavesExtras = Array.isArray(config.chavesToken)
     ? config.chavesToken
     : [];
-  return lerValorStorage([...chavesExtras, ...CHAVES_TOKEN_PADRAO]);
+  return lerValorStorage([
+    ...chavesExtras,
+    ...CHAVES_TOKEN_IA_PADRAO,
+    ...CHAVES_TOKEN_ERP_PADRAO,
+  ]);
 }
 
 export function obterConfigMidiaAgenteIa(override = {}) {
@@ -95,24 +188,7 @@ export function usuarioDepartamentoPermiteIa(usuario = null, config = {}) {
   const alvo = usuario || lerJsonStorage(chavesUsuario);
   if (!alvo) return false;
 
-  if (alvo.ia && typeof alvo.ia.habilitada === "boolean") {
-    return alvo.ia.habilitada;
-  }
-
-  const dept = alvo.departamento || {};
-  const flag =
-    alvo.departamento_permite_ia ??
-    alvo.permite_ia_departamento ??
-    alvo.permite_ia ??
-    alvo.ia_habilitada ??
-    alvo.pode_usar_ia ??
-    alvo.usar_agente_ia ??
-    dept.permite_ia ??
-    dept.ia_habilitada ??
-    dept.pode_usar_ia ??
-    dept.permissao_ia ??
-    dept.usar_agente_ia;
-
+  const flag = extrairFlagAutorizacao(alvo);
   return Boolean(flag);
 }
 
@@ -126,24 +202,28 @@ export function obterPermissaoLocalIa(config = {}) {
     : CHAVES_SESSAO_PADRAO;
 
   const sessaoIaSalva = lerJsonStorage(chavesSessao);
-  if (sessaoIaSalva && typeof sessaoIaSalva.habilitada === "boolean") {
-    return sessaoIaSalva.habilitada;
+  const flagSessao = extrairFlagAutorizacao(sessaoIaSalva);
+  if (typeof flagSessao === "boolean") {
+    return flagSessao;
   }
 
   const loginResult = lerJsonStorage([
     ...(Array.isArray(config.chavesLogin) ? config.chavesLogin : []),
-    "erp_login_result",
-    "auth_result",
+    ...CHAVES_LOGIN_PADRAO,
   ]);
-  if (loginResult?.ia && typeof loginResult.ia.habilitada === "boolean") {
-    return loginResult.ia.habilitada;
+  const flagLogin = extrairFlagAutorizacao(loginResult);
+  if (typeof flagLogin === "boolean") {
+    return flagLogin;
   }
 
   return usuarioDepartamentoPermiteIa(null, config);
 }
 
 export async function consultarSessaoIaAtivaBackend(config = {}) {
-  const token = config.token || obterTokenSessao(config);
+  const token =
+    config.token ||
+    lerValorStorage([...(config.chavesToken || []), ...CHAVES_TOKEN_ERP_PADRAO]) ||
+    obterTokenIaSessao(config);
   if (!token) return false;
 
   const baseUrl = (config.apiBaseUrl || API_BASE_URL).replace(/\/+$/, "");
@@ -159,9 +239,77 @@ export async function consultarSessaoIaAtivaBackend(config = {}) {
     });
     if (!resp.ok) return false;
     const data = await resp.json().catch(() => ({}));
-    return Boolean(data?.habilitada);
+    const flag = extrairFlagAutorizacao(data);
+    if (typeof flag === "boolean") return flag;
+    return Boolean(data?.token || data?.access_token);
   } catch {
     return false;
+  }
+}
+
+export async function autocompletarIntencaoAgenteIa({
+  query = "",
+  perfil = "usuario_erp",
+  limite = 4,
+  signal,
+  config = {},
+} = {}) {
+  const texto = String(query || "").trim();
+  if (texto.length < 2) {
+    return {
+      query: query || "",
+      sugestao_principal: null,
+      complemento_restante: "",
+      sugestoes: [],
+    };
+  }
+
+  const tokenIa = config.tokenIa || obterTokenIaSessao(config);
+  const baseUrl = (
+    config.autocompleteBaseUrl ||
+    config.apiBaseUrl ||
+    API_BASE_URL
+  ).replace(/\/+$/, "");
+  const path = config.autocompletePath || AGENTE_IA_AUTOCOMPLETE_PATH;
+
+  const params = new URLSearchParams({
+    q: query,
+    perfil,
+    limite: String(limite),
+  });
+
+  try {
+    const resposta = await fetch(`${baseUrl}${path}?${params.toString()}`, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+        ...(tokenIa ? { Authorization: `Bearer ${tokenIa}` } : {}),
+      },
+      signal,
+    });
+
+    if (!resposta.ok) {
+      return {
+        query,
+        sugestao_principal: null,
+        complemento_restante: "",
+        sugestoes: [],
+      };
+    }
+
+    return await resposta.json().catch(() => ({
+      query,
+      sugestao_principal: null,
+      complemento_restante: "",
+      sugestoes: [],
+    }));
+  } catch {
+    return {
+      query,
+      sugestao_principal: null,
+      complemento_restante: "",
+      sugestoes: [],
+    };
   }
 }
 
@@ -171,7 +319,7 @@ export async function enviarMensagemAgenteIa({
   contextoRota = "",
   config = {},
 }) {
-  const token = config.token || obterTokenSessao(config);
+  const token = config.token || obterTokenIaSessao(config);
   const baseUrl = (config.apiBaseUrl || API_BASE_URL).replace(/\/+$/, "");
   const chatPath = config.chatPath || AGENTE_IA_API_PATH;
 

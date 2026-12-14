@@ -4,7 +4,7 @@
 
   <Transition name="erp-painel-fade" mode="out-in">
     <AgenteIaView v-if="isAgenteIaRoute" key="agente-ia" />
-    <NotificacoesCobrancaPanel v-else-if="isNotificacoesCobranca" />
+    <NotificacoesCobrancaPanel v-else-if="isNotificacoesCobranca" key="notificacoes-cobranca" />
     <EmissorNfePanel v-else-if="isEmissorNfeRoute" key="emissor-nfe" />
     <SaidasNotasPanel v-else-if="isSaidasNotasRoute" key="saidas-notas" />
     <ContasReceberPanel v-else-if="isContasReceberRoute" key="contas-receber" />
@@ -14,6 +14,10 @@
     />
     <CadastrosFiscaisPanel v-else-if="isFiscalCadastrosRoute" key="cadastros-fiscais" />
     <ProdutosFiscaisPanel v-else-if="isProdutosFiscaisRoute" key="produtos-fiscais" />
+    <CadastroProdutosSection
+      v-else-if="isCadastroProdutosRoute"
+      key="cadastro-produtos"
+    />
     <RelatorioClientes v-else-if="isRelatorioClientesRoute" key="relatorio-clientes" />
     <CadastroFuncionario v-else-if="isFuncionarioRoute" key="funcionarios" />
     <CadastroUsuario v-else-if="isUsuarioRoute" key="usuarios" />
@@ -63,6 +67,7 @@ import CadastroClientes from "@/modules/cadastros-gerais/pessoas/cadastro-client
 import CadastroPerfilCliente from "@/shared/components/ControlesPessoas/CadastroPerfilCliente.vue";
 import Tipodeoperacao from "@/shared/components/ControlesPessoas/Tipodeoperacao.vue";
 import ProdutosFiscaisPanel from "@/modules/produtos-fiscais/components/ProdutosFiscaisPanel.vue";
+import CadastroProdutosSection from "@/modules/cadastro-produtos/components/CadastroProdutosSection.vue";
 import RelatorioClientes from "@/modules/cadastros-gerais/pessoas/relatorios-gerais/relatorio-clientes/components/RelatorioClientes.vue";
 import CadastroDepartamento from "@/shared/components/ControlesPessoas/CadastroDepartamento.vue";
 import CadastroFuncionario from "@/modules/cadastros-gerais/cadastro-funcionarios/components/CadastroFuncionarios.vue";
@@ -70,6 +75,7 @@ import CadastroUsuario from "@/modules/cadastros-gerais/cadastro-usuarios/compon
 import RelatorioContasReceberPanel from "@/modules/relatorios-financeiros/components/RelatorioContasReceberPanel.vue";
 import { RELATORIOS_CONTAS_RECEBER_ROUTES } from "@/modules/relatorios-financeiros/services/relatorioContasReceberService.js";
 import NotificacoesCobrancaPanel from "@/modules/notificacoes-cobranca/components/NotificacoesCobrancaPanel.vue";
+
 const route = useRoute();
 const { mostrarPreloader, esconderPreloader } = useGlobalPreloader();
 
@@ -143,6 +149,17 @@ const isProdutosFiscaisRoute = computed(
   () =>
     route.path === "/cadastros/produtos-fiscais" ||
     route.name === "produtos-fiscais"
+);
+
+const isCadastroProdutosRoute = computed(
+  () =>
+    [
+      "/cadastro-produtos",
+      "/cadastros/produtos",
+      "/estoque/cadastro-produtos",
+    ].includes(route.path) ||
+    route.name === "cadastro-produtos" ||
+    route.name === "CadastroProdutos"
 );
 
 const isEmissorNfeRoute = computed(

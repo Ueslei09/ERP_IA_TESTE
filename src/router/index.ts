@@ -34,6 +34,19 @@ function hasValidSessionToken() {
   );
 }
 
+function extrairUrlFetch(input) {
+  if (!input) return "";
+  if (typeof input === "string") return input;
+  if (input instanceof URL) return input.toString();
+  if (typeof input === "object" && typeof input.url === "string") return input.url;
+  return String(input);
+}
+
+function deveIgnorarLogoutEm401(url) {
+  if (!url) return false;
+  return url.includes("/autocomplete");
+}
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -193,6 +206,11 @@ const router = createRouter({
         titulo: "Notificações de Cobrança",
       },
     },
+    {
+    path: "/cadastro-produtos",
+    name: "CadastroProdutos",
+    component: HomeErpView,
+  },
   ],
 });
 
@@ -209,13 +227,19 @@ export function limparSessaoERedirecionarLogin() {
   }
 }
 
-// Intercepta globalmente qualquer fetch que devolva 401 (sessão expirada/inválida)
+// Intercepta globalmente qualquer fetch que devolva 401 (sessão expirada/inválida),
+// exceto requisições de autocomplete para não derrubar a sessão durante a digitação.
 if (typeof window !== "undefined" && !window.__erpFetchInterceptorInstalled) {
   window.__erpFetchInterceptorInstalled = true;
   const fetchOriginal = window.fetch.bind(window);
   window.fetch = async (...args) => {
+    const urlRequisicao = extrairUrlFetch(args[0]);
     const resposta = await fetchOriginal(...args);
-    if (resposta.status === 401 && router.currentRoute.value.name !== "login") {
+    if (
+      resposta.status === 401 &&
+      router.currentRoute.value.name !== "login" &&
+      !deveIgnorarLogoutEm401(urlRequisicao)
+    ) {
       limparSessaoERedirecionarLogin();
     }
     return resposta;
