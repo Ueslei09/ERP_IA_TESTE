@@ -42,6 +42,27 @@ const CHAVES_LOGIN_PADRAO = [
   "auth_result",
 ];
 
+const INTENCOES_AUTOCOMPLETE_LOCAIS = [
+  "dispara as notificacoes de resumo de venda",
+  "disparar as notificacoes de resumo de venda",
+  "dispara notificacoes de resumo de venda",
+  "disparar notificacoes de resumo de venda",
+  "disparar notificacao de resumo de venda",
+  "disparar robo de notificacoes",
+  "dispara o robo de notificacoes",
+  "executar robo de notificacoes",
+  "executa o robo de notificacoes",
+  "rodar robo de notificacoes",
+  "roda o robo de notificacoes",
+  "disparar resumo de vendas",
+  "dispara o resumo de vendas",
+  "enviar resumo de vendas agora",
+  "executar agendamento de notificacao",
+  "executar notificacoes do robo",
+  "notificacoes do robo",
+  "robo de notificacoes",
+];
+
 function lerValorStorage(chaves = []) {
   if (typeof window === "undefined") return "";
   for (const chave of chaves) {
@@ -116,6 +137,66 @@ function extrairFlagAutorizacao(obj) {
   }
 
   return undefined;
+}
+
+function normalizarTextoAutocomplete(texto = "") {
+  return String(texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extrairTextoSugestao(item) {
+  if (typeof item === "string") return item.trim();
+  if (!item || typeof item !== "object") return "";
+  return String(
+    item.texto ?? item.sugestao ?? item.label ?? item.titulo ?? ""
+  ).trim();
+}
+
+function calcularComplementoRestante(query = "", sugestao = "") {
+  const qNorm = normalizarTextoAutocomplete(query);
+  const sNorm = normalizarTextoAutocomplete(sugestao);
+  if (!qNorm || !sNorm) return "";
+  if (sNorm.startsWith(qNorm)) {
+    return sugestao.slice(Math.min(query.length, sugestao.length));
+  }
+  return "";
+}
+
+function buscarSugestoesLocais(query = "", limite = 4) {
+  const qNorm = normalizarTextoAutocomplete(query);
+  if (qNorm.length < 2) return [];
+
+  const tokens = qNorm.split(" ").filter(Boolean);
+  const prefixos = [];
+  const contemFrase = [];
+  const contemTokens = [];
+
+  for (const frase of INTENCOES_AUTOCOMPLETE_LOCAIS) {
+    const fNorm = normalizarTextoAutocomplete(frase);
+    if (fNorm.startsWith(qNorm)) {
+      prefixos.push(frase);
+    } else if (fNorm.includes(qNorm)) {
+      contemFrase.push(frase);
+    } else if (tokens.every((t) => fNorm.includes(t))) {
+      contemTokens.push(frase);
+    }
+  }
+
+  const unicos = [];
+  const vistos = new Set();
+  for (const item of [...prefixos, ...contemFrase, ...contemTokens]) {
+    const chave = normalizarTextoAutocomplete(item);
+    if (!chave || vistos.has(chave)) continue;
+    vistos.add(chave);
+    unicos.push(item);
+    if (unicos.length >= Math.max(1, Number(limite || 4))) break;
+  }
+
+  return unicos;
 }
 
 export function obterTokenIaSessao(config = {}) {
@@ -264,6 +345,9 @@ export async function autocompletarIntencaoAgenteIa({
     };
   }
 
+  const limiteNum = Math.max(1, Number(limite || 4));
+  const locais = buscarSugestoesLocais(texto, limiteNum);
+
   const tokenIa = config.tokenIa || obterTokenIaSessao(config);
   const baseUrl = (
     config.autocompleteBaseUrl ||
@@ -275,8 +359,15 @@ export async function autocompletarIntencaoAgenteIa({
   const params = new URLSearchParams({
     q: query,
     perfil,
-    limite: String(limite),
+    limite: String(limiteNum),
   });
+
+  let remoto = {
+    query,
+    sugestao_principal: null,
+    complemento_restante: "",
+    sugestoes: [],
+  };
 
   try {
     const resposta = await fetch(`${baseUrl}${path}?${params.toString()}`, {
@@ -288,29 +379,47 @@ export async function autocompletarIntencaoAgenteIa({
       signal,
     });
 
-    if (!resposta.ok) {
-      return {
-        query,
-        sugestao_principal: null,
-        complemento_restante: "",
-        sugestoes: [],
-      };
+    if (resposta.ok) {
+      remoto = await resposta.json().catch(() => remoto);
     }
-
-    return await resposta.json().catch(() => ({
-      query,
-      sugestao_principal: null,
-      complemento_restante: "",
-      sugestoes: [],
-    }));
-  } catch {
-    return {
-      query,
-      sugestao_principal: null,
-      complemento_restante: "",
-      sugestoes: [],
-    };
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      throw err;
+    }
   }
+
+  const sugestoesRemotas = Array.isArray(remoto?.sugestoes)
+    ? remoto.sugestoes.map(extrairTextoSugestao).filter(Boolean)
+    : [];
+
+  const combinadas = [];
+  const vistos = new Set();
+
+  for (const item of [...locais, ...sugestoesRemotas]) {
+    const chave = normalizarTextoAutocomplete(item);
+    if (!chave || vistos.has(chave)) continue;
+    vistos.add(chave);
+    combinadas.push(item);
+    if (combinadas.length >= limiteNum) break;
+  }
+
+  const sugestaoRemotaPrincipal = extrairTextoSugestao(remoto?.sugestao_principal);
+  const sugestaoPrincipal =
+    locais[0] || sugestaoRemotaPrincipal || combinadas[0] || null;
+
+  const complementoRestante = sugestaoPrincipal
+    ? calcularComplementoRestante(query, sugestaoPrincipal) ||
+      (sugestaoPrincipal === sugestaoRemotaPrincipal
+        ? String(remoto?.complemento_restante || "")
+        : "")
+    : "";
+
+  return {
+    query,
+    sugestao_principal: sugestaoPrincipal,
+    complemento_restante: complementoRestante,
+    sugestoes: combinadas,
+  };
 }
 
 export async function enviarMensagemAgenteIa({

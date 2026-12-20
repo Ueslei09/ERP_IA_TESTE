@@ -10,6 +10,10 @@ import { NOTIFICACOES_COBRANCA_ROUTES } from "@/modules/notificacoes-cobranca/se
 import LoginView from "../login/views/LoginView.vue";
 import HomeErpView from "../modules/views/HomeErpView.vue";
 
+export const NOTIFICACOES_ROBO_ROUTES = {
+  notificacoesRobo: "/notificacoes-robo",
+};
+
 const CHAVES_SESSAO = [
   "erp_ia_token",
   "erp_jwt_token",
@@ -207,10 +211,23 @@ const router = createRouter({
       },
     },
     {
-    path: "/cadastro-produtos",
-    name: "CadastroProdutos",
-    component: HomeErpView,
-  },
+      path: NOTIFICACOES_ROBO_ROUTES.notificacoesRobo,
+      name: "notificacoes-robo",
+      component: HomeErpView,
+      meta: {
+        requiresAuth: true,
+        titulo: "Robôs de Notificações",
+      },
+    },
+    {
+      path: "/cadastro-produtos",
+      name: "CadastroProdutos",
+      component: HomeErpView,
+      meta: {
+        requiresAuth: true,
+        titulo: "Cadastro de Produtos",
+      },
+    },
   ],
 });
 

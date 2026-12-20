@@ -88,6 +88,14 @@ function resolverPerfilAutocomplete(configCliente = {}) {
   return "usuario_erp";
 }
 
+function normalizarSugestaoTexto(item) {
+  if (typeof item === "string") return item.trim();
+  if (!item || typeof item !== "object") return "";
+  return String(
+    item.texto ?? item.sugestao ?? item.label ?? item.titulo ?? ""
+  ).trim();
+}
+
 function obterHostGlobal() {
   if (typeof window !== "undefined") return window;
   return globalThis;
@@ -149,6 +157,7 @@ export function useAgenteIa(opcoes = {}) {
   let timerAutocomplete = null;
   let abortAutocomplete = null;
   let seqAutocomplete = 0;
+  let ignorarProximoWatchEntrada = false;
 
   const rotaAgenteNormalizada = computed(() => {
     const bruta = String(configMidia.value?.rotaAgente || "/agente-ia").trim();
@@ -204,10 +213,11 @@ export function useAgenteIa(opcoes = {}) {
   }
 
   function aceitarSugestaoAutocomplete(textoSugerido) {
-    const alvo = String(
+    const alvo = normalizarSugestaoTexto(
       textoSugerido || sugestaoAutocomplete.value || ""
-    ).trim();
+    );
     if (!alvo) return;
+    ignorarProximoWatchEntrada = true;
     limparAutocomplete();
     entrada.value = alvo;
   }
@@ -282,6 +292,7 @@ export function useAgenteIa(opcoes = {}) {
     if (!texto || enviando.value) return;
 
     erro.value = "";
+    ignorarProximoWatchEntrada = true;
     limparAutocomplete();
     mensagens.value.push({
       id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -320,6 +331,11 @@ export function useAgenteIa(opcoes = {}) {
   }
 
   watch(entrada, (novoTexto) => {
+    if (ignorarProximoWatchEntrada) {
+      ignorarProximoWatchEntrada = false;
+      return;
+    }
+
     limparTimerAutocomplete();
     abortarAutocompleteEmAndamento();
 
@@ -352,11 +368,20 @@ export function useAgenteIa(opcoes = {}) {
           config: configCliente,
         });
         if (requisicaoAtual !== seqAutocomplete) return;
-        sugestaoAutocomplete.value = data?.sugestao_principal || "";
-        complementoAutocomplete.value = data?.complemento_restante || "";
-        sugestoesAutocomplete.value = Array.isArray(data?.sugestoes)
-          ? data.sugestoes
+
+        const listaNormalizada = Array.isArray(data?.sugestoes)
+          ? data.sugestoes.map(normalizarSugestaoTexto).filter(Boolean)
           : [];
+        const principalNormalizada =
+          normalizarSugestaoTexto(data?.sugestao_principal) ||
+          listaNormalizada[0] ||
+          "";
+
+        sugestaoAutocomplete.value = principalNormalizada;
+        complementoAutocomplete.value = principalNormalizada
+          ? String(data?.complemento_restante || "")
+          : "";
+        sugestoesAutocomplete.value = listaNormalizada;
       } catch (err) {
         if (err?.name === "AbortError") return;
         if (requisicaoAtual !== seqAutocomplete) return;

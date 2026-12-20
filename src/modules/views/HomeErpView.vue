@@ -4,6 +4,10 @@
 
   <Transition name="erp-painel-fade" mode="out-in">
     <AgenteIaView v-if="isAgenteIaRoute" key="agente-ia" />
+    <NotificacoesRoboPanel
+      v-else-if="isNotificacoesRoboRoute"
+      key="notificacoes-robo"
+    />
     <NotificacoesCobrancaPanel v-else-if="isNotificacoesCobranca" key="notificacoes-cobranca" />
     <EmissorNfePanel v-else-if="isEmissorNfeRoute" key="emissor-nfe" />
     <SaidasNotasPanel v-else-if="isSaidasNotasRoute" key="saidas-notas" />
@@ -75,6 +79,7 @@ import CadastroUsuario from "@/modules/cadastros-gerais/cadastro-usuarios/compon
 import RelatorioContasReceberPanel from "@/modules/relatorios-financeiros/components/RelatorioContasReceberPanel.vue";
 import { RELATORIOS_CONTAS_RECEBER_ROUTES } from "@/modules/relatorios-financeiros/services/relatorioContasReceberService.js";
 import NotificacoesCobrancaPanel from "@/modules/notificacoes-cobranca/components/NotificacoesCobrancaPanel.vue";
+import NotificacoesRoboPanel from "@/modules/robo-notificador/components/NotificacoesRoboPanel.vue";
 
 const route = useRoute();
 const { mostrarPreloader, esconderPreloader } = useGlobalPreloader();
@@ -139,6 +144,12 @@ const isUsuarioRoute = computed(
 
 const isAgenteIaRoute = computed(
   () => route.name === "agente-ia" || route.path === "/agente-ia"
+);
+
+const isNotificacoesRoboRoute = computed(
+  () =>
+    route.name === "notificacoes-robo" ||
+    route.path === "/notificacoes-robo"
 );
 
 const isFiscalCadastrosRoute = computed(

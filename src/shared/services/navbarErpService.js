@@ -6,6 +6,10 @@ import { PLANO_CONTAS_CENTROS_CUSTO_ROUTES } from "@/modules/financeiro-contabil
 import { RELATORIOS_CONTAS_RECEBER_ROUTES } from "@/modules/relatorios-financeiros/services/relatorioContasReceberService.js";
 import { NOTIFICACOES_COBRANCA_ROUTES } from "@/modules/notificacoes-cobranca/services/notificacoesCobrancaService.js";
 
+export const NOTIFICACOES_ROBO_ROUTES = {
+  notificacoesRobo: "/notificacoes-robo",
+};
+
 export const navbarErpConfig = {
   brand: {
     type: "text", // "image" | "text" | "icon"
@@ -78,9 +82,9 @@ export const navbarErpConfig = {
           icon: "bi-box-seam",
           routines: [
             {
-                    label: "Cadastro de Produtos",
-                      to: "/cadastro-produtos",
-                       icon: "bi-box-seam-fill",
+              label: "Cadastro de Produtos",
+              to: "/cadastro-produtos",
+              icon: "bi-box-seam-fill",
             },
             { label: "Saldos e Almoxarifado", to: "/estoque/saldos", icon: "bi-boxes" },
             { label: "Movimentações", to: "/estoque/movimentacoes", icon: "bi-arrow-left-right" },
@@ -175,6 +179,29 @@ export const navbarErpConfig = {
               to: SAIDAS_NOTAS_ROUTES.saidasNotas,
               path: SAIDAS_NOTAS_ROUTES.saidasNotas,
               icon: "bi-box-arrow-up",
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: "robos-notificacoes",
+      label: "Robôs",
+      icon: "bi-robot",
+      type: "dropdown",
+      menus: [
+        {
+          id: "automacao-notificacoes",
+          title: "Notificações Agendadas",
+          icon: "bi-bell-fill",
+          routines: [
+            {
+              id: "notificacoes-robo",
+              label: "Robôs de Notificações",
+              name: "notificacoes-robo",
+              to: NOTIFICACOES_ROBO_ROUTES.notificacoesRobo,
+              path: NOTIFICACOES_ROBO_ROUTES.notificacoesRobo,
+              icon: "bi-robot",
             },
           ],
         },
