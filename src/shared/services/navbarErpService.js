@@ -10,6 +10,10 @@ export const NOTIFICACOES_ROBO_ROUTES = {
   notificacoesRobo: "/notificacoes-robo",
 };
 
+export const RAG_DOCUMENTOS_ROUTES = {
+  ragDocumentos: "/rag-documentos",
+};
+
 export const navbarErpConfig = {
   brand: {
     type: "text", // "image" | "text" | "icon"
@@ -202,6 +206,22 @@ export const navbarErpConfig = {
               to: NOTIFICACOES_ROBO_ROUTES.notificacoesRobo,
               path: NOTIFICACOES_ROBO_ROUTES.notificacoesRobo,
               icon: "bi-robot",
+            },
+          ],
+        },
+        {
+          id: "base-conhecimento-rag",
+          title: "Base de Conhecimento (RAG)",
+          icon: "bi-cpu-fill",
+          routines: [
+            {
+              id: "rag-documentos",
+              label: "Base PDF (RAG)",
+              name: "rag-documentos",
+              to: RAG_DOCUMENTOS_ROUTES.ragDocumentos,
+              path: RAG_DOCUMENTOS_ROUTES.ragDocumentos,
+              icon: "bi-file-earmark-pdf",
+              requiresGestor: true,
             },
           ],
         },

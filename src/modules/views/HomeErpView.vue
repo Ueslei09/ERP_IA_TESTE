@@ -4,6 +4,10 @@
 
   <Transition name="erp-painel-fade" mode="out-in">
     <AgenteIaView v-if="isAgenteIaRoute" key="agente-ia" />
+    <RagDocumentosPanel
+      v-else-if="isRagDocumentosRoute"
+      key="rag-documentos"
+    />
     <NotificacoesRoboPanel
       v-else-if="isNotificacoesRoboRoute"
       key="notificacoes-robo"
@@ -80,6 +84,7 @@ import RelatorioContasReceberPanel from "@/modules/relatorios-financeiros/compon
 import { RELATORIOS_CONTAS_RECEBER_ROUTES } from "@/modules/relatorios-financeiros/services/relatorioContasReceberService.js";
 import NotificacoesCobrancaPanel from "@/modules/notificacoes-cobranca/components/NotificacoesCobrancaPanel.vue";
 import NotificacoesRoboPanel from "@/modules/robo-notificador/components/NotificacoesRoboPanel.vue";
+import RagDocumentosPanel from "@/modules/rag-documentos/components/RagDocumentosPanel.vue";
 
 const route = useRoute();
 const { mostrarPreloader, esconderPreloader } = useGlobalPreloader();
@@ -144,6 +149,10 @@ const isUsuarioRoute = computed(
 
 const isAgenteIaRoute = computed(
   () => route.name === "agente-ia" || route.path === "/agente-ia"
+);
+
+const isRagDocumentosRoute = computed(
+  () => route.name === "rag-documentos" || route.path === "/rag-documentos"
 );
 
 const isNotificacoesRoboRoute = computed(
@@ -219,8 +228,12 @@ watch(
   async (novoPath, antigoPath) => {
     if (!antigoPath || novoPath === antigoPath) return;
 
-    const indoParaAgente = String(novoPath).startsWith("/agente-ia");
-    const voltandoDeAgente = String(antigoPath).startsWith("/agente-ia");
+    const indoParaAgente =
+      String(novoPath).startsWith("/agente-ia") ||
+      String(novoPath).startsWith("/rag-documentos");
+    const voltandoDeAgente =
+      String(antigoPath).startsWith("/agente-ia") ||
+      String(antigoPath).startsWith("/rag-documentos");
 
     if (indoParaAgente || voltandoDeAgente) {
       mostrarPreloader({

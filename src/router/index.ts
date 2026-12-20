@@ -1,6 +1,5 @@
 // src/router/index.js
 import { createRouter, createWebHistory } from "vue-router";
-import { useGlobalPreloader } from "@/shared/GlobalPreloader/composables/useGlobalPreloader.js";
 import { EMISSOR_NFE_ROUTES } from "@/modules/emissor-fiscal/services/emissorNfeService.js";
 import { CONTAS_RECEBER_ROUTES } from "@/modules/contas-receber/services/contasReceberService.js";
 import { SAIDAS_NOTAS_ROUTES } from "@/modules/notas-saidas/services/saidasNotasService.js";
@@ -14,6 +13,28 @@ export const NOTIFICACOES_ROBO_ROUTES = {
   notificacoesRobo: "/notificacoes-robo",
 };
 
+export const RAG_DOCUMENTOS_ROUTES = {
+  ragDocumentos: "/rag-documentos",
+};
+
+const PERFIS_GESTOR_RAG = new Set([
+  "gestor",
+  "admin",
+  "administrador",
+  "diretoria",
+  "financeiro_gestor",
+]);
+
+const CHAVES_USUARIO_RAG = [
+  "erp_user",
+  "usuario",
+  "user",
+  "agente_ia_user",
+  "erp_ia_user",
+  "erp_login_result",
+  "sessao_erp",
+];
+
 const CHAVES_SESSAO = [
   "erp_ia_token",
   "erp_jwt_token",
@@ -21,10 +42,7 @@ const CHAVES_SESSAO = [
   "erp_tenant_id",
   "tenant_id",
   "empresa_id",
-  "erp_user",
-  "usuario",
-  "user",
-  "sessao_erp",
+  ...CHAVES_USUARIO_RAG,
 ];
 
 function hasValidSessionToken() {
@@ -36,6 +54,38 @@ function hasValidSessionToken() {
       sessionStorage.getItem("erp_ia_token") ||
       sessionStorage.getItem("erp_jwt_token")
   );
+}
+
+function hasGestorRole() {
+  if (typeof window === "undefined") return false;
+  if (import.meta.env.VITE_RAG_ALLOW_DEV === "true") return true;
+
+  for (const chave of CHAVES_USUARIO_RAG) {
+    const bruto =
+      localStorage.getItem(chave) || sessionStorage.getItem(chave);
+    if (!bruto) continue;
+
+    try {
+      const parsed = JSON.parse(bruto);
+      const obj = parsed?.user || parsed?.usuario || parsed;
+      const candidatos = [
+        obj?.perfil,
+        obj?.role,
+        obj?.cargo,
+        obj?.nivel,
+        obj?.departamento?.perfil,
+        obj?.departamento?.nome,
+      ]
+        .map((v) => String(v || "").trim().toLowerCase())
+        .filter(Boolean);
+
+      if (candidatos.some((c) => PERFIS_GESTOR_RAG.has(c))) return true;
+    } catch {
+      // ignora JSON inválido
+    }
+  }
+
+  return false;
 }
 
 function extrairUrlFetch(input) {
@@ -140,6 +190,16 @@ const router = createRouter({
       name: "agente-ia",
       component: HomeErpView,
       meta: { requiresAuth: true },
+    },
+    {
+      path: RAG_DOCUMENTOS_ROUTES.ragDocumentos,
+      name: "rag-documentos",
+      component: HomeErpView,
+      meta: {
+        requiresAuth: true,
+        requiresGestor: true,
+        titulo: "Base Documental RAG (PDF)",
+      },
     },
     {
       path: "/cadastros/fiscal",
@@ -263,8 +323,6 @@ if (typeof window !== "undefined" && !window.__erpFetchInterceptorInstalled) {
   };
 }
 
-const { mostrarPreloader, esconderPreloader } = useGlobalPreloader();
-
 router.beforeEach((to) => {
   const isLoggedIn = hasValidSessionToken();
 
@@ -274,6 +332,10 @@ router.beforeEach((to) => {
 
   if (to.name === "login" && isLoggedIn) {
     return { name: "home" };
+  }
+
+  if (to.meta.requiresGestor && !hasGestorRole()) {
+    return { name: "agente-ia" };
   }
 
   return true;

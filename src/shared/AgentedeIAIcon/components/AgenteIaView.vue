@@ -9,7 +9,17 @@
         <div class="text-muted small">{{ configMidia.subtitulo }}</div>
       </div>
 
-      <div class="d-flex gap-2">
+      <div class="d-flex flex-wrap gap-2">
+        <router-link
+          v-if="podeGerir"
+          to="/rag-documentos"
+          class="btn btn-outline-primary btn-sm d-flex align-items-center"
+          title="Gerenciar PDFs da Base de Conhecimento (RAG)"
+        >
+          <i class="bi bi-file-earmark-pdf me-1"></i>
+          Base PDF (RAG)
+        </router-link>
+
         <button
           type="button"
           class="btn btn-outline-danger btn-sm d-flex align-items-center"
@@ -100,6 +110,21 @@
                 </table>
               </div>
             </template>
+
+            <div
+              v-if="extrairCitacoes(msg).length"
+              class="mt-2 pt-2 border-top d-flex flex-wrap align-items-center gap-1 small text-muted"
+            >
+              <i class="bi bi-journal-text text-primary me-1"></i>
+              <span>Fontes:</span>
+              <span
+                v-for="(cit, cIdx) in extrairCitacoes(msg)"
+                :key="cIdx"
+                class="badge bg-white text-dark border fw-normal"
+              >
+                {{ cit }}
+              </span>
+            </div>
           </template>
 
           <span v-else style="white-space: pre-wrap;">{{ msg.texto }}</span>
@@ -140,7 +165,7 @@
               >
                 <i class="bi bi-magic me-1 text-primary"></i>
                 <span>Completar:</span>
-                <strong class="text-dark ms-1">{{ sugestaoAutocomplete }}</strong>
+                <strong class="text-dark ms-1">{{ textoSugestao(sugestaoAutocomplete) }}</strong>
               </button>
               <span class="badge bg-light text-secondary border">Tab ou clique</span>
             </div>
@@ -151,12 +176,12 @@
             >
               <button
                 v-for="(item, idx) in sugestoesAutocomplete.slice(1)"
-                :key="`${item.intencao}-${idx}`"
+                :key="`${chaveSugestao(item)}-${idx}`"
                 type="button"
                 class="btn btn-outline-secondary btn-sm py-0 px-2 small"
-                @click="aplicarSugestao(item.texto_sugerido)"
+                @click="aplicarSugestao(item)"
               >
-                {{ item.texto_sugerido }}
+                {{ textoSugestao(item) }}
               </button>
             </div>
           </div>
@@ -183,6 +208,7 @@ import {
   parsearRespostaAgente,
   respostaTemTabela,
 } from "@/shared/AgentedeIAIcon/utils/formatarRespostaAgente.js";
+import { useRagDocumentos } from "@/modules/rag-documentos/composable/useRagDocumentos.js";
 
 const {
   configMidia,
@@ -198,11 +224,40 @@ const {
   aceitarSugestaoAutocomplete,
 } = useAgenteIa();
 
+const { podeGerir } = useRagDocumentos();
+
 const listaMensagensRef = ref(null);
 const inputEntradaRef = ref(null);
 
+function textoSugestao(item) {
+  if (typeof item === "string") return item.trim();
+  if (!item || typeof item !== "object") return "";
+  return String(item.texto_sugerido ?? item.texto ?? item.sugestao ?? item.label ?? "").trim();
+}
+
+function chaveSugestao(item) {
+  if (typeof item === "string") return item;
+  return item?.intencao || item?.texto_sugerido || item?.texto || "sug";
+}
+
+function extrairCitacoes(msg) {
+  const lista = Array.isArray(msg?.citacoes)
+    ? msg.citacoes
+    : Array.isArray(msg?.fontes)
+      ? msg.fontes
+      : [];
+  return lista
+    .map((c) => {
+      if (typeof c === "string") return c.trim();
+      const titulo = c?.titulo || c?.documento || c?.nome_arquivo || "Documento";
+      const pagina = c?.pagina ?? c?.page ?? null;
+      return pagina ? `${titulo} • p. ${pagina}` : titulo;
+    })
+    .filter(Boolean);
+}
+
 async function aplicarSugestao(textoSugerido) {
-  const alvo = String(textoSugerido || sugestaoAutocomplete.value || "").trim();
+  const alvo = textoSugestao(textoSugerido || sugestaoAutocomplete.value || "");
   if (!alvo) return;
   aceitarSugestaoAutocomplete(alvo);
   await nextTick();
