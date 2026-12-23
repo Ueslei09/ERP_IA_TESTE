@@ -1,32 +1,110 @@
 const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:3001").replace(/\/+$/, "");
 
-function headersBase(tenantId = "1") {
+function lerStorage(chave) {
+  return (
+    window.localStorage?.getItem(chave) ||
+    window.sessionStorage?.getItem(chave) ||
+    ""
+  );
+}
+
+function decodificarJwtPayload(token) {
+  if (!token || typeof token !== "string") return {};
+  try {
+    const partes = token.split(".");
+    if (partes.length !== 3) return {};
+    const base64 = partes[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+    return JSON.parse(atob(padded)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function obterUsuarioStorage() {
+  const chavesJson = ["usuario", "user", "erp_user", "erp_usuario", "auth_user"];
+  for (const chave of chavesJson) {
+    const raw = lerStorage(chave);
+    if (!raw) continue;
+    try {
+      const obj = JSON.parse(raw);
+      if (obj && typeof obj === "object") {
+        return obj.user || obj.usuario || obj;
+      }
+    } catch {
+      // ignora JSON inválido
+    }
+  }
+  return {};
+}
+
+function headersBase(tenantId = "1", usuario = null) {
+  const moverToken = lerStorage("mover_token");
+  const erpIaToken = lerStorage("erp_ia_token");
   const token =
-    window.localStorage?.getItem("erp_jwt_token") ||
-    window.sessionStorage?.getItem("erp_jwt_token") ||
+    moverToken ||
+    erpIaToken ||
+    lerStorage("erp_jwt_token") ||
+    lerStorage("ia_jwt_token") ||
+    lerStorage("token") ||
     "";
+
+  const claimsMover = decodificarJwtPayload(moverToken);
+  const claimsIa = decodificarJwtPayload(erpIaToken);
+  const u = usuario || obterUsuarioStorage();
+
+  const tenantResolvido =
+    claimsIa?.tenantId ||
+    claimsIa?.tenant_id ||
+    u?.tenant_id ||
+    u?.tenantId ||
+    tenantId ||
+    "1";
+
+  const userId =
+    u?.id ??
+    u?.usuario_id ??
+    u?.sub ??
+    claimsMover?.id ??
+    claimsMover?.userId ??
+    claimsMover?.sub ??
+    claimsIa?.userId ??
+    claimsIa?.id ??
+    claimsIa?.sub ??
+    lerStorage("user_id") ??
+    lerStorage("usuario_id");
+
+  const userEmail =
+    u?.email ??
+    claimsMover?.email ??
+    claimsIa?.email ??
+    lerStorage("user_email") ??
+    lerStorage("usuario_email");
+
   return {
-    "X-Tenant-Id": String(tenantId),
+    "X-Tenant-Id": String(tenantResolvido),
+    ...(userId ? { "X-User-Id": String(userId).trim() } : {}),
+    ...(userEmail ? { "X-User-Email": String(userEmail).trim().toLowerCase() } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 }
 
 export const ragDocumentosService = {
-  async listar(tenantId = "1") {
+  async listar(tenantId = "1", usuario = null) {
     const resp = await fetch(`${API_BASE}/api/v1/rag/documentos`, {
-      headers: headersBase(tenantId),
+      headers: headersBase(tenantId, usuario),
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) throw new Error(data?.message || `Erro HTTP ${resp.status}`);
     return data.items || [];
   },
 
-  uploadComProgresso({ file, titulo, assunto, tenantId = "1", onProgresso }) {
+  uploadComProgresso({ file, titulo, assunto, tenantId = "1", usuario = null, onProgresso }) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open("POST", `${API_BASE}/api/v1/rag/documentos`);
 
-      const hdrs = headersBase(tenantId);
+      const hdrs = headersBase(tenantId, usuario);
       Object.entries(hdrs).forEach(([k, v]) => xhr.setRequestHeader(k, v));
 
       xhr.upload.onprogress = (e) => {
@@ -53,10 +131,10 @@ export const ragDocumentosService = {
     });
   },
 
-  async patch(documentoId, patch, tenantId = "1") {
+  async patch(documentoId, patch, tenantId = "1", usuario = null) {
     const resp = await fetch(`${API_BASE}/api/v1/rag/documentos/${documentoId}`, {
       method: "PATCH",
-      headers: { ...headersBase(tenantId), "Content-Type": "application/json" },
+      headers: { ...headersBase(tenantId, usuario), "Content-Type": "application/json" },
       body: JSON.stringify(patch),
     });
     const data = await resp.json().catch(() => ({}));
@@ -64,10 +142,10 @@ export const ragDocumentosService = {
     return data.item;
   },
 
-  async excluir(documentoId, tenantId = "1") {
+  async excluir(documentoId, tenantId = "1", usuario = null) {
     const resp = await fetch(`${API_BASE}/api/v1/rag/documentos/${documentoId}`, {
       method: "DELETE",
-      headers: headersBase(tenantId),
+      headers: headersBase(tenantId, usuario),
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) throw new Error(data?.message || `Erro HTTP ${resp.status}`);
