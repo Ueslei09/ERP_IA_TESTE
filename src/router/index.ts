@@ -1,4 +1,4 @@
-// src/router/index.js
+// src/router/index.ts
 import { createRouter, createWebHistory } from "vue-router";
 import { EMISSOR_NFE_ROUTES } from "@/modules/emissor-fiscal/services/emissorNfeService.js";
 import { CONTAS_RECEBER_ROUTES } from "@/modules/contas-receber/services/contasReceberService.js";
@@ -8,6 +8,12 @@ import { RELATORIOS_CONTAS_RECEBER_ROUTES } from "@/modules/relatorios-financeir
 import { NOTIFICACOES_COBRANCA_ROUTES } from "@/modules/notificacoes-cobranca/services/notificacoesCobrancaService.js";
 import LoginView from "../login/views/LoginView.vue";
 import HomeErpView from "../modules/views/HomeErpView.vue";
+
+declare global {
+  interface Window {
+    __erpFetchInterceptorInstalled?: boolean;
+  }
+}
 
 export const NOTIFICACOES_ROBO_ROUTES = {
   notificacoesRobo: "/notificacoes-robo",
@@ -45,7 +51,7 @@ const CHAVES_SESSAO = [
   ...CHAVES_USUARIO_RAG,
 ];
 
-function hasValidSessionToken() {
+function hasValidSessionToken(): boolean {
   if (typeof window === "undefined") return false;
   return Boolean(
     localStorage.getItem("erp_ia_token") ||
@@ -56,7 +62,7 @@ function hasValidSessionToken() {
   );
 }
 
-function hasGestorRole() {
+function hasGestorRole(): boolean {
   if (typeof window === "undefined") return false;
   if (import.meta.env.VITE_RAG_ALLOW_DEV === "true") return true;
 
@@ -88,7 +94,7 @@ function hasGestorRole() {
   return false;
 }
 
-function extrairUrlFetch(input) {
+function extrairUrlFetch(input: RequestInfo | URL): string {
   if (!input) return "";
   if (typeof input === "string") return input;
   if (input instanceof URL) return input.toString();
@@ -96,7 +102,7 @@ function extrairUrlFetch(input) {
   return String(input);
 }
 
-function deveIgnorarLogoutEm401(url) {
+function deveIgnorarLogoutEm401(url: string): boolean {
   if (!url) return false;
   return url.includes("/autocomplete");
 }
@@ -291,7 +297,7 @@ const router = createRouter({
   ],
 });
 
-export function limparSessaoERedirecionarLogin() {
+export function limparSessaoERedirecionarLogin(): void {
   if (typeof window === "undefined") return;
 
   for (const chave of CHAVES_SESSAO) {
