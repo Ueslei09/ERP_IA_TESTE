@@ -42,11 +42,37 @@ const CHAVES_LOGIN_PADRAO = [
   "auth_result",
 ];
 
+export const PALAVRAS_DOCUMENTO_RAG = [
+  "politica",
+  "troca",
+  "devolucao",
+  "garantia",
+  "manual",
+  "regra",
+  "regras",
+  "procedimento",
+  "norma",
+  "excecao",
+  "vicio",
+  "defeito",
+  "documento",
+  "pdf",
+];
+
+const FRASES_DOCUMENTO_RAG = [
+  "qual e a politica de troca e devolucao",
+  "politica de troca por preferencia ou conveniencia",
+  "politica de garantia e excecoes",
+  "procedimento para produto com defeito ou vicio",
+  "como funciona a devolucao de compra",
+  "regras e normas do manual em pdf",
+  "consultar documento pdf de politica",
+];
+
 const INTENCOES_AUTOCOMPLETE_LOCAIS = [
   "dispara as notificacoes de resumo de venda",
   "disparar as notificacoes de resumo de venda",
   "dispara notificacoes de resumo de venda",
-  "disparar notificacoes de resumo de venda",
   "disparar notificacao de resumo de venda",
   "disparar robo de notificacoes",
   "dispara o robo de notificacoes",
@@ -61,6 +87,8 @@ const INTENCOES_AUTOCOMPLETE_LOCAIS = [
   "executar notificacoes do robo",
   "notificacoes do robo",
   "robo de notificacoes",
+  ...PALAVRAS_DOCUMENTO_RAG,
+  ...FRASES_DOCUMENTO_RAG,
 ];
 
 function lerValorStorage(chaves = []) {
@@ -146,6 +174,13 @@ function normalizarTextoAutocomplete(texto = "") {
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim();
+}
+
+export function ehSugestaoDocumentoRag(texto = "") {
+  const norm = normalizarTextoAutocomplete(texto);
+  if (!norm) return false;
+  const tokens = new Set(norm.split(/[^a-z0-9]+/).filter(Boolean));
+  return PALAVRAS_DOCUMENTO_RAG.some((palavra) => tokens.has(palavra));
 }
 
 function extrairTextoSugestao(item) {
@@ -331,6 +366,7 @@ export async function consultarSessaoIaAtivaBackend(config = {}) {
 export async function autocompletarIntencaoAgenteIa({
   query = "",
   perfil = "usuario_erp",
+  tenantId = "",
   limite = 4,
   signal,
   config = {},
@@ -356,11 +392,15 @@ export async function autocompletarIntencaoAgenteIa({
   ).replace(/\/+$/, "");
   const path = config.autocompletePath || AGENTE_IA_AUTOCOMPLETE_PATH;
 
+  const tenantEfetivo = String(tenantId || config.tenantId || "").trim();
   const params = new URLSearchParams({
     q: query,
     perfil,
     limite: String(limiteNum),
   });
+  if (tenantEfetivo) {
+    params.set("tenant_id", tenantEfetivo);
+  }
 
   let remoto = {
     query,

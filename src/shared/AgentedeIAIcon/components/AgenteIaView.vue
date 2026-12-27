@@ -202,7 +202,7 @@
 
 <script setup>
 import { ref, watch, nextTick } from "vue";
-import { useAgenteIa } from "@/shared/AgentedeIAIcon/composable/useAgenteIa.js";
+import { useAgenteIa } from "@/shared/AgentedeIAIcon/composable/useAgenteIA.js";
 import {
   formatarSegmentosNegrito,
   parsearRespostaAgente,
