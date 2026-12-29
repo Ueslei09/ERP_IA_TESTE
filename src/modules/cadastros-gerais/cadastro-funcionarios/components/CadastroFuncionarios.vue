@@ -149,6 +149,7 @@
               </label>
               <select v-model="form.tipo_funcionario" class="form-select" required>
                 <option value="vendedor">Vendedor</option>
+                <option value="vendedor_interno">Vendedor Interno</option>
                 <option value="vendedor_externo">Vendedor Externo</option>
                 <option value="supervisor">Supervisor</option>
                 <option value="gerente">Gerente</option>
@@ -208,6 +209,7 @@
                   min="0"
                   max="100"
                   class="form-control"
+                  :disabled="isNeutro"
                 />
                 <span class="input-group-text">%</span>
               </div>
@@ -220,6 +222,7 @@
                   v-model="form.comissao_ativa"
                   class="form-check-input"
                   type="checkbox"
+                  :disabled="isNeutro"
                 />
                 <label class="form-check-label fw-medium" for="func-comissao-ativa">
                   Comissão Ativa
@@ -227,17 +230,45 @@
               </div>
             </div>
 
-            <div class="col-12 col-md-9">
-              <label class="form-label fw-medium">Carteira de Cliente</label>
-              <input
-                v-model="form.carteira_cliente"
-                type="text"
-                class="form-control"
-                placeholder="Ex.: Região Sul, Clientes Atacado, Carteira VIP..."
-              />
+            <div class="col-12 col-md-4">
+              <label class="form-label fw-medium">Supervisor</label>
+              <select v-model="form.supervisor_id" class="form-select">
+                <option value="">Sem supervisor</option>
+                <option
+                  v-for="sup in supervisoresDisponiveis"
+                  :key="sup.id"
+                  :value="sup.id"
+                >
+                  {{ sup.nome_completo }}
+                </option>
+              </select>
             </div>
 
-            <div class="col-12 col-md-3 d-flex align-items-end">
+            <div class="col-12 col-md-3">
+              <label class="form-label fw-medium">Escopo CRM</label>
+              <select v-model="form.crm_escopo_visao" class="form-select" :disabled="isNeutro">
+                <option value="PROPRIA">Carteira Própria</option>
+                <option value="EQUIPE">Equipe</option>
+                <option value="GLOBAL">Global</option>
+              </select>
+            </div>
+
+            <div class="col-12 col-md-3">
+              <label class="form-label fw-medium">Meta Mensal (R$)</label>
+              <div class="input-group">
+                <span class="input-group-text">R$</span>
+                <input
+                  v-model.number="form.meta_mensal_vendas"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  class="form-control"
+                  :disabled="isNeutro"
+                />
+              </div>
+            </div>
+
+            <div class="col-12 col-md-2 d-flex align-items-end">
               <div class="form-check form-switch mb-2">
                 <input
                   id="func-ativo"
@@ -246,8 +277,22 @@
                   type="checkbox"
                 />
                 <label class="form-check-label fw-medium" for="func-ativo">
-                  Funcionário Ativo
+                  Ativo
                 </label>
+              </div>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label fw-medium">Carteira de Cliente</label>
+              <input
+                v-model="form.carteira_cliente"
+                type="text"
+                class="form-control"
+                placeholder="Ex.: Região Sul, Clientes Atacado, Carteira VIP..."
+                :disabled="isNeutro"
+              />
+              <div v-if="isNeutro" class="form-text">
+                Perfil <strong>Neutro</strong> não possui comissão nem carteira ativa no CRM.
               </div>
             </div>
 
@@ -426,6 +471,7 @@
             >
               <option value="TODOS">Todos os tipos</option>
               <option value="vendedor">Vendedor</option>
+              <option value="vendedor_interno">Vendedor Interno</option>
               <option value="vendedor_externo">Vendedor Externo</option>
               <option value="supervisor">Supervisor</option>
               <option value="gerente">Gerente</option>
@@ -493,7 +539,7 @@
                 </td>
                 <td>
                   <span class="badge text-bg-primary text-capitalize">
-                    {{ func.tipo_funcionario.replace("_", " ") }}
+                    {{ formatarTipoFuncionario(func.tipo_funcionario) }}
                   </span>
                   <div class="small text-muted mt-1">
                     <i class="bi bi-diagram-2 me-1"></i>{{ func.departamento_nome || "—" }}
@@ -523,6 +569,9 @@
                     <i class="bi bi-briefcase me-1"></i>{{ func.carteira_cliente || "—" }}
                   </div>
                   <div class="d-flex flex-wrap gap-1 mt-1">
+                    <span v-if="func.crm_escopo_visao" class="badge bg-light text-dark border">
+                      CRM: {{ func.crm_escopo_visao }}
+                    </span>
                     <span v-if="func.cliente_id" class="badge bg-primary-subtle text-primary">
                       Cli #{{ func.cliente_id }}
                     </span>
@@ -576,7 +625,7 @@
 </template>
 
 <script setup>
-import { onMounted } from "vue";
+import { computed, onMounted } from "vue";
 import { useCadastroFuncionario } from "../composables/useCadastroFuncionarios.js";
 
 const {
@@ -587,6 +636,7 @@ const {
   filtros,
   resumo,
   isEditando,
+  isNeutro,
   carregando,
   salvando,
   buscandoCpf,
@@ -602,6 +652,18 @@ const {
   salvarFuncionario,
   excluirFuncionario,
 } = useCadastroFuncionario();
+
+const supervisoresDisponiveis = computed(() =>
+  funcionarios.value.filter(
+    (f) =>
+      f.id !== form.value.id &&
+      ["supervisor", "gerente"].includes(String(f.tipo_funcionario || "").toLowerCase())
+  )
+);
+
+function formatarTipoFuncionario(tipo) {
+  return String(tipo || "neutro").replaceAll("_", " ");
+}
 
 onMounted(async () => {
   await Promise.all([carregarDepartamentos(), carregarFuncionarios()]);

@@ -25,9 +25,30 @@ async function requisicao(path, options = {}) {
 
   const dados = await resposta.json().catch(() => ({}));
   if (!resposta.ok) {
-    throw new Error(dados?.message || `Erro HTTP ${resposta.status}`);
+    const erro = new Error(dados?.message || `Erro HTTP ${resposta.status}`);
+    erro.status = resposta.status;
+    throw erro;
   }
   return dados;
+}
+
+function normalizarPayloadFuncionario(payload = {}) {
+  const numOuNull = (val) => {
+    if (val === "" || val === null || val === undefined) return null;
+    const n = Number(val);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+
+  return {
+    ...payload,
+    departamento_id: numOuNull(payload.departamento_id),
+    supervisor_id: numOuNull(payload.supervisor_id),
+    cliente_id: numOuNull(payload.cliente_id),
+    transportadora_id: numOuNull(payload.transportadora_id),
+    fornecedor_id: numOuNull(payload.fornecedor_id),
+    meta_mensal_vendas: Number(payload.meta_mensal_vendas ?? 0) || 0,
+    comissao_percentual: Number(payload.comissao_percentual ?? 0) || 0,
+  };
 }
 
 export const funcionariosService = {
@@ -66,17 +87,18 @@ export const funcionariosService = {
   },
 
   async salvar(payload) {
-    if (payload.id) {
-      const dados = await requisicao(`/api/v1/funcionarios/${payload.id}`, {
+    const corpo = normalizarPayloadFuncionario(payload);
+    if (corpo.id) {
+      const dados = await requisicao(`/api/v1/funcionarios/${corpo.id}`, {
         method: "PUT",
-        body: JSON.stringify(payload),
+        body: JSON.stringify(corpo),
       });
       return dados?.item || dados?.data || dados;
     }
 
     const dados = await requisicao("/api/v1/funcionarios", {
       method: "POST",
-      body: JSON.stringify(payload),
+      body: JSON.stringify(corpo),
     });
     return dados?.item || dados?.data || dados;
   },

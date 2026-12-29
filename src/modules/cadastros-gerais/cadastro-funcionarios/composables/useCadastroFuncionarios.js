@@ -1,4 +1,4 @@
-import { ref, computed } from "vue";
+import { ref, computed, watch } from "vue";
 import { funcionariosService } from "../services/funcionariosServices.js";
 
 function formularioInicial() {
@@ -7,6 +7,9 @@ function formularioInicial() {
     cpf: "",
     nome_completo: "",
     tipo_funcionario: "neutro",
+    supervisor_id: "",
+    crm_escopo_visao: "PROPRIA",
+    meta_mensal_vendas: 0,
     departamento_id: "",
     cliente_id: "",
     transportadora_id: "",
@@ -50,6 +53,24 @@ export function useCadastroFuncionario() {
   const mensagemSucesso = ref("");
 
   const isEditando = computed(() => Boolean(form.value.id));
+  const isNeutro = computed(() => form.value.tipo_funcionario === "neutro");
+
+  watch(
+    () => form.value.tipo_funcionario,
+    (novoTipo) => {
+      if (novoTipo === "neutro") {
+        form.value.comissao_ativa = false;
+        form.value.comissao_percentual = 0;
+        form.value.carteira_cliente = "";
+        form.value.crm_escopo_visao = "PROPRIA";
+      } else if (
+        (novoTipo === "supervisor" || novoTipo === "gerente") &&
+        form.value.crm_escopo_visao === "PROPRIA"
+      ) {
+        form.value.crm_escopo_visao = "EQUIPE";
+      }
+    }
+  );
 
   const resumo = computed(() => {
     const lista = funcionarios.value;
@@ -80,6 +101,9 @@ export function useCadastroFuncionario() {
       cpf: item.cpf || "",
       nome_completo: item.nome_completo || "",
       tipo_funcionario: item.tipo_funcionario || "neutro",
+      supervisor_id: item.supervisor_id || "",
+      crm_escopo_visao: item.crm_escopo_visao || "PROPRIA",
+      meta_mensal_vendas: Number(item.meta_mensal_vendas ?? 0),
       departamento_id: item.departamento_id || "",
       cliente_id: item.cliente_id || "",
       transportadora_id: item.transportadora_id || "",
@@ -246,6 +270,7 @@ export function useCadastroFuncionario() {
     filtros,
     resumo,
     isEditando,
+    isNeutro,
     carregando,
     salvando,
     buscandoCpf,
