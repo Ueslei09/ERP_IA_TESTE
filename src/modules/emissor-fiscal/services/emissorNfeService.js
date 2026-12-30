@@ -12,6 +12,7 @@ export const EMISSOR_NFE_ENDPOINTS = {
   emitirNfe: "/api/v1/fiscal/nfe/emitir",
   buscarClientes: "/api/v1/fiscal/nfe/clientes",
   listarProdutos: "/api/v1/fiscal/nfe/produtos",
+  listarFuncionarios: "/api/v1/funcionarios",
 };
 
 function obterTokenSessao() {
@@ -46,7 +47,7 @@ function lerTenantDoJwt(token) {
   }
 }
 
-function obterTenantIdSessao() {
+export function obterTenantIdSessao() {
   if (typeof window === "undefined") return "";
 
   const direto =
@@ -108,6 +109,12 @@ async function requisicao(caminho, opcoes = {}) {
   return dados;
 }
 
+function normalizarIdOpcional(valor) {
+  if (valor === "" || valor === null || valor === undefined) return null;
+  const num = Number(valor);
+  return Number.isInteger(num) && num > 0 ? num : null;
+}
+
 export const emissorNfeService = {
   routes: EMISSOR_NFE_ROUTES,
   endpoints: EMISSOR_NFE_ENDPOINTS,
@@ -140,15 +147,40 @@ export const emissorNfeService = {
     return dados?.items || dados?.clientes || [];
   },
 
+  async listarVendedores() {
+    try {
+      const dados = await requisicao(`${EMISSOR_NFE_ENDPOINTS.listarFuncionarios}?ativo=true`);
+      const lista = Array.isArray(dados?.items)
+        ? dados.items
+        : Array.isArray(dados)
+          ? dados
+          : [];
+      return lista.filter((f) => f.ativo !== false);
+    } catch {
+      return [];
+    }
+  },
+
   async listarNotas() {
     const dados = await requisicao(EMISSOR_NFE_ENDPOINTS.listarNotas);
     return dados?.items || [];
   },
 
-  async emitirNfe(payload) {
+  async emitirNfe(payload = {}) {
+    const funcionarioId = normalizarIdOpcional(
+      payload?.funcionario_id ?? payload?.vendedor_id
+    );
+
+    const corpo = {
+      ...payload,
+      cliente_id: normalizarIdOpcional(payload?.cliente_id),
+      funcionario_id: funcionarioId,
+      vendedor_id: funcionarioId,
+    };
+
     const dados = await requisicao(EMISSOR_NFE_ENDPOINTS.emitirNfe, {
       method: "POST",
-      body: JSON.stringify(payload),
+      body: JSON.stringify(corpo),
     });
     return dados?.item || dados;
   },

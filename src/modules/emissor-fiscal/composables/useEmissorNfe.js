@@ -6,6 +6,14 @@ import {
 } from "@/modules/emissor-fiscal/services/emissorNfeService.js";
 import { produtosFiscaisService } from "@/modules/produtos-fiscais/services/produtosFiscaisService.js";
 
+const PERFIS_COMERCIAIS = new Set([
+  "vendedor",
+  "vendedor_interno",
+  "vendedor_externo",
+  "supervisor",
+  "gerente",
+]);
+
 export function useEmissorNfe() {
   const router = useRouter();
 
@@ -18,10 +26,12 @@ export function useEmissorNfe() {
   const buscandoClientes = ref(false);
   const clienteSelecionado = ref(null);
   const formasPagamento = ref([]);
+  const vendedores = ref([]);
   let timerBuscaCliente = null;
 
   const form = ref({
     cliente_id: null,
+    funcionario_id: null,
     natureza_operacao: "VENDA DE MERCADORIA",
     destinatario_nome: "",
     destinatario_doc: "",
@@ -36,6 +46,34 @@ export function useEmissorNfe() {
   const emitindo = ref(false);
   const erro = ref("");
   const sucesso = ref("");
+
+  const vendedoresAtivos = computed(() =>
+    (vendedores.value || []).filter((f) => {
+      if (f?.ativo === false) return false;
+      const tipo = String(f?.tipo_funcionario || "").toLowerCase();
+      return PERFIS_COMERCIAIS.has(tipo) || tipo === "neutro";
+    })
+  );
+
+  const vendedorSelecionado = computed(
+    () =>
+      (vendedores.value || []).find(
+        (f) => String(f.id) === String(form.value.funcionario_id || "")
+      ) || null
+  );
+
+  const alertaComissaoVendedor = computed(() => {
+    const v = vendedorSelecionado.value;
+    if (!v) return "";
+    const tipo = String(v.tipo_funcionario || "").toLowerCase();
+    if (tipo === "neutro") {
+      return "Funcionário com perfil NEUTRO: a venda será vinculada para histórico, mas sem comissão.";
+    }
+    if (!v.comissao_ativa || Number(v.comissao_percentual || 0) <= 0) {
+      return "Vendedor sem comissão ativa no cadastro; a venda entrará no CRM sem comissão.";
+    }
+    return "";
+  });
 
   const totais = computed(() => {
     const valorProdutos = itensNota.value.reduce(
@@ -113,6 +151,16 @@ export function useEmissorNfe() {
     form.value.cliente_id = cliente.id;
     form.value.destinatario_nome = cliente.nome_completo || "";
     form.value.destinatario_doc = cliente.cpf_cnpj || "";
+    if (cliente.uf) {
+      form.value.destinatario_uf = String(cliente.uf).toUpperCase().slice(0, 2);
+    }
+
+    const responsavelCarteira =
+      cliente.vendedor_responsavel_id ?? cliente.funcionario_id ?? null;
+    if (responsavelCarteira && !form.value.funcionario_id) {
+      form.value.funcionario_id = responsavelCarteira;
+    }
+
     clientesEncontrados.value = [];
   }
 
@@ -120,12 +168,15 @@ export function useEmissorNfe() {
     carregando.value = true;
     erro.value = "";
     try {
-      const [listaProdutos, listaNotas, listaFormasPagamento] =
+      const [listaProdutos, listaNotas, listaFormasPagamento, listaVendedores] =
         await Promise.all([
           buscarProdutosUnificados(),
           emissorNfeService.listarNotas(),
           typeof emissorNfeService.listarFormasPagamento === "function"
             ? emissorNfeService.listarFormasPagamento().catch(() => [])
+            : Promise.resolve([]),
+          typeof emissorNfeService.listarVendedores === "function"
+            ? emissorNfeService.listarVendedores().catch(() => [])
             : Promise.resolve([]),
         ]);
       produtos.value = listaProdutos;
@@ -133,6 +184,7 @@ export function useEmissorNfe() {
       formasPagamento.value = Array.isArray(listaFormasPagamento)
         ? listaFormasPagamento
         : [];
+      vendedores.value = Array.isArray(listaVendedores) ? listaVendedores : [];
 
       if (listaNotas.length > 0 && !notaSelecionada.value) {
         notaSelecionada.value = listaNotas[0];
@@ -208,8 +260,14 @@ export function useEmissorNfe() {
 
     emitindo.value = true;
     try {
+      const funcionarioId = form.value.funcionario_id
+        ? Number(form.value.funcionario_id)
+        : null;
+
       const notaCriada = await emissorNfeService.emitirNfe({
         cliente_id: form.value.cliente_id,
+        funcionario_id: funcionarioId,
+        vendedor_id: funcionarioId,
         natureza_operacao: form.value.natureza_operacao,
         destinatario_nome: form.value.destinatario_nome.trim(),
         destinatario_doc: form.value.destinatario_doc.trim() || null,
@@ -225,6 +283,7 @@ export function useEmissorNfe() {
       notas.value = [notaCriada, ...notas.value];
       itensNota.value = [];
       form.value.cliente_id = null;
+      form.value.funcionario_id = null;
       form.value.destinatario_nome = "";
       form.value.destinatario_doc = "";
       form.value.forma_pagamento_id = "";
@@ -249,6 +308,10 @@ export function useEmissorNfe() {
     buscandoClientes,
     clienteSelecionado,
     formasPagamento,
+    vendedores,
+    vendedoresAtivos,
+    vendedorSelecionado,
+    alertaComissaoVendedor,
     produtoIdSelecionado,
     quantidade,
     carregando,
