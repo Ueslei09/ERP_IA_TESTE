@@ -5,6 +5,7 @@ import { SAIDAS_NOTAS_ROUTES } from "@/modules/notas-saidas/services/saidasNotas
 import { PLANO_CONTAS_CENTROS_CUSTO_ROUTES } from "@/modules/financeiro-contabil/services/planoContasCentrosCustoService.js";
 import { RELATORIOS_CONTAS_RECEBER_ROUTES } from "@/modules/relatorios-financeiros/services/relatorioContasReceberService.js";
 import { NOTIFICACOES_COBRANCA_ROUTES } from "@/modules/notificacoes-cobranca/services/notificacoesCobrancaService.js";
+import { CRM_ROUTES } from "@/modules/CRM-clientes/services/crmService.js";
 
 export const NOTIFICACOES_ROBO_ROUTES = {
   notificacoesRobo: "/notificacoes-robo",
@@ -183,6 +184,14 @@ export const navbarErpConfig = {
               to: SAIDAS_NOTAS_ROUTES.saidasNotas,
               path: SAIDAS_NOTAS_ROUTES.saidasNotas,
               icon: "bi-box-arrow-up",
+            },
+            {
+              id: "crm-dashboard",
+              label: "CRM & Mapa de Calor",
+              name: "crm-dashboard",
+              to: CRM_ROUTES.dashboard,
+              path: CRM_ROUTES.dashboard,
+              icon: "bi-graph-up-arrow",
             },
           ],
         },

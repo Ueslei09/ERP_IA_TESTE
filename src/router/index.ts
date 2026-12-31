@@ -23,6 +23,10 @@ export const RAG_DOCUMENTOS_ROUTES = {
   ragDocumentos: "/rag-documentos",
 };
 
+export const CRM_ROUTES = {
+  dashboard: "/crm",
+};
+
 const PERFIS_GESTOR_RAG = new Set([
   "gestor",
   "admin",
@@ -238,6 +242,15 @@ const router = createRouter({
       meta: {
         requiresAuth: true,
         titulo: "Saídas de Notas",
+      },
+    },
+    {
+      path: CRM_ROUTES.dashboard,
+      name: "crm-dashboard",
+      component: HomeErpView,
+      meta: {
+        requiresAuth: true,
+        titulo: "CRM Comercial & Carteira",
       },
     },
     {

@@ -47,11 +47,15 @@ export function useCadastroClientes() {
   const formulario = ref(FORMULARIO_INICIAL());
   const carregando = ref(false);
   const salvando = ref(false);
+  const buscandoCep = ref(false);
+  const buscandoCnpj = ref(false);
   const mensagemErro = ref("");
   const mensagemSucesso = ref("");
   const buscaTexto = ref("");
+
   let ultimoCepBuscado = "";
   let ultimoCnpjBuscado = "";
+  let requisicaoCepSeq = 0;
 
   const clientesFiltrados = computed(() => {
     const termo = buscaTexto.value.trim().toLowerCase();
@@ -76,6 +80,7 @@ export function useCadastroClientes() {
   function limparFormulario() {
     ultimoCepBuscado = "";
     ultimoCnpjBuscado = "";
+    requisicaoCepSeq += 1;
     formulario.value = FORMULARIO_INICIAL();
     limparMensagens();
   }
@@ -86,10 +91,11 @@ export function useCadastroClientes() {
       return;
     }
 
-    if (cnpjLimpo === ultimoCnpjBuscado) return;
+    if (cnpjLimpo === ultimoCnpjBuscado || buscandoCnpj.value) return;
     ultimoCnpjBuscado = cnpjLimpo;
-
+    buscandoCnpj.value = true;
     mensagemErro.value = "";
+
     try {
       const empresa = await buscarCnpj(cnpjLimpo);
 
@@ -124,6 +130,8 @@ export function useCadastroClientes() {
     } catch (err) {
       ultimoCnpjBuscado = "";
       mensagemErro.value = err?.message || "Não foi possível consultar o CNPJ.";
+    } finally {
+      buscandoCnpj.value = false;
     }
   }
 
@@ -177,7 +185,7 @@ export function useCadastroClientes() {
       .slice(0, 15);
   }
 
-  async function formatarCep() {
+  async function formatarCep({ forcar = false } = {}) {
     const cepLimpo = String(formulario.value.cep || "")
       .replace(/\D/g, "")
       .slice(0, 8);
@@ -189,25 +197,37 @@ export function useCadastroClientes() {
       return;
     }
 
-    if (cepLimpo === ultimoCepBuscado) return;
-    ultimoCepBuscado = cepLimpo;
+    if (!forcar && cepLimpo === ultimoCepBuscado) return;
 
+    const seqAtual = ++requisicaoCepSeq;
+    ultimoCepBuscado = cepLimpo;
+    buscandoCep.value = true;
     mensagemErro.value = "";
+
     try {
       const endereco = await buscarCep(cepLimpo);
-      formulario.value.logradouro = endereco.logradouro || formulario.value.logradouro;
+      if (seqAtual !== requisicaoCepSeq) return;
+
+      formulario.value.logradouro =
+        endereco.logradouro || formulario.value.logradouro;
       formulario.value.bairro = endereco.bairro || formulario.value.bairro;
       formulario.value.nome_municipio =
         endereco.nome_municipio || formulario.value.nome_municipio;
       formulario.value.uf = endereco.uf || formulario.value.uf;
       formulario.value.codigo_ibge_municipio =
         endereco.codigo_ibge_municipio || formulario.value.codigo_ibge_municipio;
+
       if (!formulario.value.complemento && endereco.complemento) {
         formulario.value.complemento = endereco.complemento;
       }
     } catch (err) {
+      if (seqAtual !== requisicaoCepSeq) return;
       ultimoCepBuscado = "";
       mensagemErro.value = err?.message || "Não foi possível buscar o CEP.";
+    } finally {
+      if (seqAtual === requisicaoCepSeq) {
+        buscandoCep.value = false;
+      }
     }
   }
 
@@ -234,6 +254,7 @@ export function useCadastroClientes() {
 
   function editarCliente(row) {
     limparMensagens();
+    requisicaoCepSeq += 1;
     ultimoCepBuscado = String(row.cep || "").replace(/\D/g, "").slice(0, 8);
     ultimoCnpjBuscado =
       (row.tipo_pessoa || "PJ") === "PJ"
@@ -373,6 +394,8 @@ export function useCadastroClientes() {
     formulario,
     carregando,
     salvando,
+    buscandoCep,
+    buscandoCnpj,
     mensagemErro,
     mensagemSucesso,
     buscaTexto,

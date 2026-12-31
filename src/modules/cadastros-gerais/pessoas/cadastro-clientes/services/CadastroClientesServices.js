@@ -8,20 +8,47 @@ function obterTokenSessao() {
   return (
     localStorage.getItem("erp_ia_token") ||
     localStorage.getItem("erp_jwt_token") ||
+    localStorage.getItem("token") ||
     sessionStorage.getItem("erp_ia_token") ||
+    sessionStorage.getItem("erp_jwt_token") ||
     ""
   );
 }
 
+function obterTenantIdSessao() {
+  if (typeof window === "undefined") return "";
+  return (
+    localStorage.getItem("erp_tenant_id") ||
+    localStorage.getItem("tenant_id") ||
+    localStorage.getItem("empresa_id") ||
+    sessionStorage.getItem("erp_tenant_id") ||
+    sessionStorage.getItem("tenant_id") ||
+    ""
+  ).trim();
+}
+
+async function fetchComTimeout(url, opcoes = {}, timeoutMs = 6000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...opcoes, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function requisicao(caminho, opcoes = {}) {
   const token = obterTokenSessao();
+  const tenantId = obterTenantIdSessao();
+
   const headers = {
     "Content-Type": "application/json",
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(tenantId ? { "x-tenant-id": tenantId } : {}),
     ...(opcoes.headers || {}),
   };
 
-  const resposta = await fetch(`${API_BASE_URL}${caminho}`, {
+  const resposta = await fetchComTimeout(`${API_BASE_URL}${caminho}`, {
     ...opcoes,
     headers,
   });
@@ -41,26 +68,48 @@ export async function buscarCep(cep) {
     throw new Error("CEP deve conter 8 dígitos.");
   }
 
-  const resposta = await fetch(`https://viacep.com.br/ws/${cepLimpo}/json/`);
-  if (!resposta.ok) {
-    throw new Error("Erro ao consultar CEP no ViaCEP.");
+  // 1. Tentativa principal: ViaCEP
+  try {
+    const resposta = await fetchComTimeout(
+      `https://viacep.com.br/ws/${cepLimpo}/json/`
+    );
+    if (resposta.ok) {
+      const dados = await resposta.json();
+      if (!dados?.erro) {
+        return {
+          cep: cepLimpo,
+          logradouro: String(dados.logradouro || "").trim(),
+          complemento: String(dados.complemento || "").trim(),
+          bairro: String(dados.bairro || "").trim(),
+          nome_municipio: String(dados.localidade || "").trim().toUpperCase(),
+          uf: String(dados.uf || "").trim().toUpperCase(),
+          codigo_ibge_municipio: String(dados.ibge || "")
+            .replace(/\D/g, "")
+            .slice(0, 7),
+        };
+      }
+    }
+  } catch {
+    // Fallback para BrasilAPI
   }
 
-  const dados = await resposta.json();
-  if (dados?.erro) {
+  // 2. Fallback: BrasilAPI
+  const respFallback = await fetchComTimeout(
+    `https://brasilapi.com.br/api/cep/v2/${cepLimpo}`
+  );
+  if (!respFallback.ok) {
     throw new Error("CEP não encontrado.");
   }
 
+  const dadosFb = await respFallback.json();
   return {
     cep: cepLimpo,
-    logradouro: dados.logradouro || "",
-    complemento: dados.complemento || "",
-    bairro: dados.bairro || "",
-    nome_municipio: String(dados.localidade || "").toUpperCase(),
-    uf: String(dados.uf || "").toUpperCase(),
-    codigo_ibge_municipio: String(dados.ibge || "")
-      .replace(/\D/g, "")
-      .slice(0, 7),
+    logradouro: String(dadosFb?.street || "").trim(),
+    complemento: "",
+    bairro: String(dadosFb?.neighborhood || "").trim(),
+    nome_municipio: String(dadosFb?.city || "").trim().toUpperCase(),
+    uf: String(dadosFb?.state || "").trim().toUpperCase(),
+    codigo_ibge_municipio: "",
   };
 }
 
@@ -70,7 +119,7 @@ export async function buscarCnpj(cnpj) {
     throw new Error("CNPJ deve conter 14 dígitos.");
   }
 
-  const resposta = await fetch(
+  const resposta = await fetchComTimeout(
     `https://brasilapi.com.br/api/cnpj/v1/${cnpjLimpo}`
   );
 
@@ -95,8 +144,8 @@ export async function buscarCnpj(cnpj) {
     numero: dados.numero || "S/N",
     complemento: dados.complemento || "",
     bairro: dados.bairro || "",
-    nome_municipio: String(dados.municipio || "").toUpperCase(),
-    uf: String(dados.uf || "").toUpperCase(),
+    nome_municipio: String(dados.municipio || "").trim().toUpperCase(),
+    uf: String(dados.uf || "").trim().toUpperCase(),
     codigo_ibge_municipio: String(dados.codigo_municipio_ibge || "")
       .replace(/\D/g, "")
       .slice(0, 7),

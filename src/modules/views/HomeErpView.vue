@@ -15,6 +15,7 @@
     <NotificacoesCobrancaPanel v-else-if="isNotificacoesCobranca" key="notificacoes-cobranca" />
     <EmissorNfePanel v-else-if="isEmissorNfeRoute" key="emissor-nfe" />
     <SaidasNotasPanel v-else-if="isSaidasNotasRoute" key="saidas-notas" />
+    <CrmDashboardPanel v-else-if="isCrmRoute" key="crm-dashboard" />
     <ContasReceberPanel v-else-if="isContasReceberRoute" key="contas-receber" />
     <PlanoContasCentrosCustoPanel
       v-else-if="isPlanoContasCentrosCustoRoute"
@@ -62,6 +63,8 @@ import EmissorNfePanel from "@/modules/emissor-fiscal/components/EmissorNfePanel
 import { EMISSOR_NFE_ROUTES } from "@/modules/emissor-fiscal/services/emissorNfeService.js";
 import SaidasNotasPanel from "@/modules/notas-saidas/components/SaidasNotasPanel.vue";
 import { SAIDAS_NOTAS_ROUTES } from "@/modules/notas-saidas/services/saidasNotasService.js";
+import CrmDashboardPanel from "@/modules/CRM-clientes/components/CrmDashboardPanel.vue";
+import { CRM_ROUTES } from "@/modules/CRM-clientes/services/crmService.js";
 import ContasReceberPanel from "@/modules/contas-receber/components/ContasReceberPanel.vue";
 import { CONTAS_RECEBER_ROUTES } from "@/modules/contas-receber/services/contasReceberService.js";
 import PlanoContasCentrosCustoPanel from "@/modules/financeiro-contabil/components/PlanoContasCentrosCustoPanel.vue";
@@ -195,6 +198,13 @@ const isSaidasNotasRoute = computed(
     route.path === SAIDAS_NOTAS_ROUTES.saidasNotas ||
     route.path === "/comercial/saidas-notas" ||
     route.name === "saidas-notas"
+);
+
+const isCrmRoute = computed(
+  () =>
+    route.path === CRM_ROUTES.dashboard ||
+    route.path === "/crm/dashboard" ||
+    route.name === "crm-dashboard"
 );
 
 const isContasReceberRoute = computed(

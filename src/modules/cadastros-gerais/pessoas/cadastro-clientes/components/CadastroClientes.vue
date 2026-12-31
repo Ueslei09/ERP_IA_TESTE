@@ -68,8 +68,14 @@
           </div>
 
           <div class="col-12 col-sm-6 col-lg-3">
-            <label for="cliCpfCnpj" class="form-label small fw-medium">
-              {{ formulario.tipo_pessoa === "PF" ? "CPF (11 dígitos) *" : "CNPJ (14 dígitos) *" }}
+            <label for="cliCpfCnpj" class="form-label small fw-medium d-flex align-items-center gap-1">
+              <span>{{ formulario.tipo_pessoa === "PF" ? "CPF (11 dígitos) *" : "CNPJ (14 dígitos) *" }}</span>
+              <span
+                v-if="buscandoCnpj"
+                class="spinner-border spinner-border-sm text-secondary"
+                role="status"
+                aria-label="Buscando CNPJ"
+              ></span>
             </label>
             <input
               id="cliCpfCnpj"
@@ -80,6 +86,7 @@
               class="form-control form-control-sm"
               :placeholder="formulario.tipo_pessoa === 'PF' ? '00000000000' : '00000000000000'"
               @input="formatarDocumento"
+              @blur="formatarDocumento"
             />
           </div>
 
@@ -224,7 +231,15 @@
 
         <div class="row g-3">
           <div class="col-12 col-sm-6 col-lg-2">
-            <label for="cliCep" class="form-label small fw-medium">CEP (8 dígitos)</label>
+            <label for="cliCep" class="form-label small fw-medium d-flex align-items-center gap-1">
+              <span>CEP (8 dígitos)</span>
+              <span
+                v-if="buscandoCep"
+                class="spinner-border spinner-border-sm text-secondary"
+                role="status"
+                aria-label="Buscando CEP"
+              ></span>
+            </label>
             <input
               id="cliCep"
               v-model="formulario.cep"
@@ -233,7 +248,8 @@
               maxlength="8"
               class="form-control form-control-sm"
               placeholder="74000000"
-              @input="formatarCep"
+              @input="formatarCep()"
+              @blur="formatarCep()"
             />
           </div>
 
@@ -548,6 +564,7 @@ const {
   mensagemErro,
   mensagemSucesso,
   buscaTexto,
+  buscandoCep,
   buscandoCnpj,
   limparFormulario,
   formatarDocumento,
